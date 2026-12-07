@@ -1,0 +1,70 @@
+@startuml mouse
+
+abstract class Mouse {
+    - id: Long
+    - modelo: String
+    - tipoSwitch: Switch
+    + {abstract} getTipo(): TipoMouse
+}
+
+class Sensor {
+    - id: Long
+    - nome: String
+    - fabricante: String
+}
+
+class Marca {
+    - id: Long
+    - nome: String
+    - paisOrigem: String
+}
+
+class Fornecedor {
+    - id: Long
+    - nome: String
+    - cnpj: String
+    - telefone: String
+    - email: String
+}
+
+class MousePadrao {
+}
+
+class MouseGamer {
+    - dpiMaximo: Integer
+    - taxaPollingHz: Integer
+}
+
+class MouseErgonomico {
+    - vertical: Boolean
+}
+
+class BaseCarregamento {
+    - id: Long
+    - modelo: String
+    - potenciaWatts: Integer
+    - tipoConexao: String
+}
+
+enum TipoMouse {
+    PADRAO
+    GAMER
+    ERGONOMICO
+}
+
+enum Switch {
+    OPTICAL
+    MAGNETICO
+}
+
+Mouse "*" o--> "1" Marca
+Mouse "*" o--> "1" Fornecedor
+MousePadrao -up-|> Mouse
+MouseGamer -up-|> Mouse
+MouseErgonomico -up-|> Mouse
+Mouse "*" --> "1" Switch
+Mouse *--> BaseCarregamento
+Mouse "*" o--> "1" Sensor
+Mouse ..> TipoMouse
+
+@enduml
