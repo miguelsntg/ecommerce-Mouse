@@ -1,5 +1,7 @@
 package br.unitins.tp1.resource;
 
+import java.math.BigDecimal;
+
 import org.junit.jupiter.api.Test;
 
 import br.unitins.tp1.dto.MouseDTO;
@@ -35,7 +37,9 @@ public class MouseResourceTest {
             .then()
                 .statusCode(200)
                 .body("id", equalTo(1))
-                .body("modelo", equalTo("G203"));
+                .body("modelo", equalTo("G203"))
+                .body("preco", equalTo(149.90f))
+                .body("estoque", equalTo(25));
     }
 
     @Test
@@ -72,6 +76,8 @@ public class MouseResourceTest {
         MouseDTO dto = new MouseDTO(
             1L,
             "G Pro X",
+            new BigDecimal("599.90"),
+            12,
             1L,
             1L,
             Switch.OPTICAL,
@@ -90,7 +96,9 @@ public class MouseResourceTest {
             .then()
                 .statusCode(201)
                 .body("id", notNullValue())
-                .body("modelo", equalTo("G Pro X"));
+                .body("modelo", equalTo("G Pro X"))
+                .body("preco", equalTo(599.90f))
+                .body("estoque", equalTo(12));
     }
 
     @Test
@@ -98,6 +106,8 @@ public class MouseResourceTest {
         MouseDTO dtoInvalido = new MouseDTO(
             null,
             "",
+            BigDecimal.ZERO,
+            -1,
             null,
             null,
             null,
@@ -122,6 +132,8 @@ public class MouseResourceTest {
         MouseDTO dtoInicial = new MouseDTO(
             1L,
             "Mouse Temp",
+            new BigDecimal("250.00"),
+            5,
             1L,
             1L,
             Switch.OPTICAL,
@@ -145,6 +157,8 @@ public class MouseResourceTest {
         MouseDTO dtoAtualizado = new MouseDTO(
             1L,
             "Mouse Atualizado",
+            new BigDecimal("299.90"),
+            0,
             1L,
             1L,
             Switch.OPTICAL,
@@ -168,7 +182,9 @@ public class MouseResourceTest {
                 .get("/mouses/" + id)
             .then()
                 .statusCode(200)
-                .body("modelo", equalTo("Mouse Atualizado"));
+                .body("modelo", equalTo("Mouse Atualizado"))
+                .body("preco", equalTo(299.90f))
+                .body("estoque", equalTo(0));
     }
 
     @Test
@@ -176,6 +192,8 @@ public class MouseResourceTest {
         MouseDTO dto = new MouseDTO(
             1L,
             "Inexistente",
+            new BigDecimal("100.00"),
+            1,
             1L,
             1L,
             Switch.OPTICAL,
@@ -200,6 +218,8 @@ public class MouseResourceTest {
         MouseDTO dto = new MouseDTO(
             1L,
             "Mouse Excluir",
+            new BigDecimal("180.00"),
+            3,
             1L,
             1L,
             Switch.OPTICAL,

@@ -11,10 +11,10 @@ insert into sensor (nome, fabricante) values('PAW3395', 'PixArt');
 insert into sensor (nome, fabricante) values('PAW3325', 'PixArt');
 insert into sensor (nome, fabricante) values('HERO 25K', 'Logitech');
 
-insert into mouse (marca_id, modelo, fornecedor_id, sensor_id, tipo_switch, tipo_mouse) values(1, 'G203', 1, 3, 'OPTICAL', 'PADRAO');
-insert into mouse (marca_id, modelo, fornecedor_id, sensor_id, tipo_switch, tipo_mouse) values(2, 'PS-100', 2, 1, 'MAGNETICO', 'PADRAO');
-insert into mouse (marca_id, modelo, fornecedor_id, sensor_id, tipo_switch, tipo_mouse) values(3, 'M650', 1, 2, 'OPTICAL', 'PADRAO');
-insert into mouse (marca_id, modelo, fornecedor_id, sensor_id, tipo_switch, tipo_mouse) values(4, 'X6', 2, 2, 'OPTICAL', 'PADRAO');
+insert into mouse (marca_id, modelo, preco, estoque, fornecedor_id, sensor_id, tipo_switch, tipo_mouse) values(1, 'G203', 149.90, 25, 1, 3, 'OPTICAL', 'PADRAO');
+insert into mouse (marca_id, modelo, preco, estoque, fornecedor_id, sensor_id, tipo_switch, tipo_mouse) values(2, 'PS-100', 349.90, 15, 2, 1, 'MAGNETICO', 'PADRAO');
+insert into mouse (marca_id, modelo, preco, estoque, fornecedor_id, sensor_id, tipo_switch, tipo_mouse) values(3, 'M650', 199.90, 30, 1, 2, 'OPTICAL', 'PADRAO');
+insert into mouse (marca_id, modelo, preco, estoque, fornecedor_id, sensor_id, tipo_switch, tipo_mouse) values(4, 'X6', 229.90, 10, 2, 2, 'OPTICAL', 'PADRAO');
 
 -- Mouse é abstrato: os mouses padrão ficam na tabela da subclasse MousePadrao
 insert into MousePadrao (id) select id from Mouse where tipo_mouse = 'PADRAO';

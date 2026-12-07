@@ -1,5 +1,7 @@
 package br.unitins.tp1.model;
 
+import java.math.BigDecimal;
+
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.DiscriminatorColumn;
@@ -19,6 +21,12 @@ import jakarta.persistence.OneToOne;
 public abstract class Mouse extends DefaultEntity {
 
     private String modelo;
+
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal preco;
+
+    @Column(nullable = false)
+    private Integer estoque;
 
     @ManyToOne
     @JoinColumn(name = "marca_id", nullable = false)
@@ -50,6 +58,22 @@ public abstract class Mouse extends DefaultEntity {
 
     public void setModelo(String modelo) {
         this.modelo = modelo;
+    }
+
+    public BigDecimal getPreco() {
+        return preco;
+    }
+
+    public void setPreco(BigDecimal preco) {
+        this.preco = preco;
+    }
+
+    public Integer getEstoque() {
+        return estoque;
+    }
+
+    public void setEstoque(Integer estoque) {
+        this.estoque = estoque;
     }
 
     public Marca getMarca() {

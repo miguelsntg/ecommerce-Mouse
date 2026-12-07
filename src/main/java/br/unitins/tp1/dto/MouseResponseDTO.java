@@ -1,5 +1,7 @@
 package br.unitins.tp1.dto;
 
+import java.math.BigDecimal;
+
 import br.unitins.tp1.model.Mouse;
 import br.unitins.tp1.model.MouseErgonomico;
 import br.unitins.tp1.model.MouseGamer;
@@ -11,6 +13,8 @@ public record MouseResponseDTO(
     Long marcaId,
     String marca,
     String modelo,
+    BigDecimal preco,
+    Integer estoque,
     Long fornecedorId,
     Long sensorId,
     String sensor,
@@ -40,6 +44,8 @@ public record MouseResponseDTO(
             mouse.getMarca().getId(),
             mouse.getMarca().getNome(),
             mouse.getModelo(),
+            mouse.getPreco(),
+            mouse.getEstoque(),
             mouse.getFornecedor().getId(),
             mouse.getSensor().getId(),
             mouse.getSensor().getNome(),

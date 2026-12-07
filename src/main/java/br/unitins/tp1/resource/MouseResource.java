@@ -128,6 +128,8 @@ public class MouseResource {
         };
 
         mouse.setModelo(dto.modelo());
+        mouse.setPreco(dto.preco());
+        mouse.setEstoque(dto.estoque());
         mouse.setTipoSwitch(dto.tipoSwitch());
 
         Marca marca = marcaService.findById(dto.marcaId());

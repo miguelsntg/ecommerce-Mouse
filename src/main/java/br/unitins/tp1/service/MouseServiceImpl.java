@@ -34,6 +34,8 @@ public class MouseServiceImpl implements MouseService {
         }
         mouseBanco.setMarca(mouse.getMarca());
         mouseBanco.setModelo(mouse.getModelo());
+        mouseBanco.setPreco(mouse.getPreco());
+        mouseBanco.setEstoque(mouse.getEstoque());
         mouseBanco.setFornecedor(mouse.getFornecedor());
         mouseBanco.setSensor(mouse.getSensor());
         mouseBanco.setTipoSwitch(mouse.getTipoSwitch());
