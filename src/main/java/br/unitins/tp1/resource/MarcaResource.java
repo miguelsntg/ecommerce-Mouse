@@ -1,7 +1,13 @@
 package br.unitins.tp1.resource;
 
+import java.util.function.Supplier;
+
+import org.jboss.logging.Logger;
+
 import br.unitins.tp1.dto.MarcaDTO;
 import br.unitins.tp1.dto.MarcaResponseDTO;
+import br.unitins.tp1.exception.EntityNotFoundException;
+import br.unitins.tp1.exception.ValidationException;
 import br.unitins.tp1.model.Marca;
 import br.unitins.tp1.service.MarcaService;
 import jakarta.inject.Inject;
@@ -22,56 +28,77 @@ import jakarta.ws.rs.core.Response;
 @Consumes(MediaType.APPLICATION_JSON)
 public class MarcaResource {
 
+    private static final Logger LOG = Logger.getLogger(MarcaResource.class);
+
     @Inject
     MarcaService service;
 
     @GET
     public Response listar() {
-        return Response.ok(service.findAll().stream()
+        LOG.debug("Listando todas as marcas");
+        return executar("listar marcas", () -> Response.ok(service.findAll().stream()
                 .map(MarcaResponseDTO::fromEntity)
-                .toList()).build();
+                .toList()).build());
     }
 
     @GET
     @Path("/{id}")
     public Response buscarPorId(@PathParam("id") Long id) {
-        Marca marca = service.findById(id);
-        if (marca == null) {
-            return Response.status(Response.Status.NOT_FOUND).build();
-        }
-        return Response.ok(MarcaResponseDTO.fromEntity(marca)).build();
+        LOG.debugf("Buscando marca por id=%d", id);
+        return executar("buscar marca por id", () -> {
+            Marca marca = service.findById(id);
+            if (marca == null) {
+                LOG.warnf("Marca não encontrada: id=%d", id);
+                return Response.status(Response.Status.NOT_FOUND).build();
+            }
+            return Response.ok(MarcaResponseDTO.fromEntity(marca)).build();
+        });
     }
 
     @GET
     @Path("/nome/{nome}")
     public Response buscarPorNome(@PathParam("nome") String nome) {
-        return Response.ok(service.findByNome(nome).stream()
+        LOG.debugf("Buscando marcas por nome=%s", nome);
+        return executar("buscar marcas por nome", () -> Response.ok(service.findByNome(nome).stream()
                 .map(MarcaResponseDTO::fromEntity)
-                .toList()).build();
+                .toList()).build());
     }
 
     @POST
     public Response inserir(@Valid MarcaDTO dto) {
-        Marca marca = toEntity(dto);
-        return Response.status(Response.Status.CREATED)
-                .entity(MarcaResponseDTO.fromEntity(service.create(marca))).build();
+        LOG.debug("Inserindo nova marca");
+        return executar("inserir marca", () -> {
+            Marca marca = service.create(toEntity(dto));
+            LOG.infof("Marca criada: id=%d", marca.getId());
+            return Response.status(Response.Status.CREATED)
+                    .entity(MarcaResponseDTO.fromEntity(marca)).build();
+        });
     }
 
     @PUT
     @Path("/{id}")
     public Response atualizar(@PathParam("id") Long id, @Valid MarcaDTO dto) {
-        if (service.findById(id) == null) {
-            return Response.status(Response.Status.NOT_FOUND).build();
-        }
-        service.update(id, toEntity(dto));
-        return Response.noContent().build();
+        LOG.debugf("Atualizando marca: id=%d", id);
+        return executar("atualizar marca", () -> {
+            if (service.findById(id) == null) {
+                LOG.warnf("Marca não encontrada para atualização: id=%d", id);
+                return Response.status(Response.Status.NOT_FOUND).build();
+            }
+            service.update(id, toEntity(dto));
+            LOG.infof("Marca atualizada: id=%d", id);
+            return Response.noContent().build();
+        });
     }
 
     @DELETE
     @Path("/{id}")
     public Response excluir(@PathParam("id") Long id) {
-        service.delete(id);
-        return Response.noContent().build();
+        LOG.debugf("Excluindo marca: id=%d", id);
+        return executar("excluir marca", () -> {
+            service.delete(id);
+            LOG.infof("Marca excluída: id=%d", id);
+            return Response.noContent().build();
+        });
     }
 
     private Marca toEntity(MarcaDTO dto) {
@@ -79,5 +106,16 @@ public class MarcaResource {
         marca.setNome(dto.nome());
         marca.setPaisOrigem(dto.paisOrigem());
         return marca;
+    }
+
+    private Response executar(String operacao, Supplier<Response> acao) {
+        try {
+            return acao.get();
+        } catch (ValidationException | EntityNotFoundException e) {
+            throw e;
+        } catch (Exception e) {
+            LOG.errorf(e, "Erro inesperado ao %s", operacao);
+            throw e;
+        }
     }
 }

@@ -1,7 +1,13 @@
 package br.unitins.tp1.resource;
 
+import java.util.function.Supplier;
+
+import org.jboss.logging.Logger;
+
 import br.unitins.tp1.dto.MouseDTO;
 import br.unitins.tp1.dto.MouseResponseDTO;
+import br.unitins.tp1.exception.EntityNotFoundException;
+import br.unitins.tp1.exception.ValidationException;
 import br.unitins.tp1.model.BaseCarregamento;
 import br.unitins.tp1.model.Fornecedor;
 import br.unitins.tp1.model.Marca;
@@ -17,7 +23,6 @@ import br.unitins.tp1.service.MouseService;
 import br.unitins.tp1.service.SensorService;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
-import br.unitins.tp1.exception.ValidationException;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
@@ -34,6 +39,8 @@ import jakarta.ws.rs.core.Response;
 @Consumes(MediaType.APPLICATION_JSON)
 public class MouseResource {
 
+    private static final Logger LOG = Logger.getLogger(MouseResource.class);
+
     @Inject
     MouseService service;
     @Inject
@@ -45,63 +52,85 @@ public class MouseResource {
 
     @GET
     public Response listar() {
-        return Response.ok(service.findAll().stream()
-        .map(MouseResponseDTO::fromEntity)
-        .toList()).build();
+        LOG.debug("Listando todos os mouses");
+        return executar("listar mouses", () -> Response.ok(service.findAll().stream()
+                .map(MouseResponseDTO::fromEntity)
+                .toList()).build());
     }
 
     @GET
     @Path("/{id}")
     public Response buscarPorId(@PathParam("id") Long id) {
-        Mouse mouse = service.findById(id);
-        if (mouse == null) {
-            return Response.status(Response.Status.NOT_FOUND).build();
-        }
-        return Response.ok(MouseResponseDTO.fromEntity(mouse)).build();
+        LOG.debugf("Buscando mouse por id=%d", id);
+        return executar("buscar mouse por id", () -> {
+            Mouse mouse = service.findById(id);
+            if (mouse == null) {
+                LOG.warnf("Mouse não encontrado: id=%d", id);
+                return Response.status(Response.Status.NOT_FOUND).build();
+            }
+            return Response.ok(MouseResponseDTO.fromEntity(mouse)).build();
+        });
     }
 
     @GET
     @Path("/marca/{marca}")
     public Response buscarPorMarca(@PathParam("marca") String marca) {
-        return Response.ok(service.findByMarca(marca).stream().map
-        (MouseResponseDTO::fromEntity).toList()).build();
+        LOG.debugf("Buscando mouses por marca=%s", marca);
+        return executar("buscar mouses por marca", () -> Response.ok(
+                service.findByMarca(marca).stream().map(MouseResponseDTO::fromEntity).toList()).build());
     }
 
     @GET
     @Path("/modelo/{modelo}")
     public Response buscarPorModelo(@PathParam("modelo") String modelo) {
-        return Response.ok(service.findByModelo(modelo).stream().map(MouseResponseDTO::fromEntity).toList()).build();
+        LOG.debugf("Buscando mouses por modelo=%s", modelo);
+        return executar("buscar mouses por modelo", () -> Response.ok(
+                service.findByModelo(modelo).stream().map(MouseResponseDTO::fromEntity).toList()).build());
     }
 
     @POST
     public Response inserir(@Valid MouseDTO dto) {
-        Mouse mouse = toEntity(dto);
-
-        return Response.status(Response.Status.CREATED).entity(MouseResponseDTO.fromEntity(service.create(mouse))).build();
-    } 
+        LOG.debugf("Inserindo mouse: marcaId=%d, fornecedorId=%d, sensorId=%d",
+                dto.marcaId(), dto.fornecedorId(), dto.sensorId());
+        return executar("inserir mouse", () -> {
+            Mouse mouse = service.create(toEntity(dto));
+            LOG.infof("Mouse criado: id=%d", mouse.getId());
+            return Response.status(Response.Status.CREATED).entity(MouseResponseDTO.fromEntity(mouse)).build();
+        });
+    }
 
     @PUT
     @Path("/{id}")
     public Response atualizar(@PathParam("id") Long id, @Valid MouseDTO dto) {
-        Mouse existente = service.findById(id);
-        if (existente == null) {
-            return Response.status(Response.Status.NOT_FOUND).build();
-        }
+        LOG.debugf("Atualizando mouse: id=%d", id);
+        return executar("atualizar mouse", () -> {
+            Mouse existente = service.findById(id);
+            if (existente == null) {
+                LOG.warnf("Mouse não encontrado para atualização: id=%d", id);
+                return Response.status(Response.Status.NOT_FOUND).build();
+            }
 
-        Mouse mouse = toEntity(dto);
-        if (existente.getClass() != mouse.getClass()) {
-            throw new ValidationException("tipo", "O tipo do mouse não pode ser alterado após a criação");
-        }
+            Mouse mouse = toEntity(dto);
+            if (existente.getClass() != mouse.getClass()) {
+                LOG.warnf("Tentativa de alterar tipo do mouse: id=%d", id);
+                throw new ValidationException("tipo", "O tipo do mouse não pode ser alterado após a criação");
+            }
 
-        service.update(id, mouse);
-        return Response.noContent().build();
-    } 
+            service.update(id, mouse);
+            LOG.infof("Mouse atualizado: id=%d", id);
+            return Response.noContent().build();
+        });
+    }
 
     @DELETE
     @Path("/{id}")
     public Response excluir(@PathParam("id") Long id) {
-        service.delete(id);
-        return Response.noContent().build();
+        LOG.debugf("Excluindo mouse: id=%d", id);
+        return executar("excluir mouse", () -> {
+            service.delete(id);
+            LOG.infof("Mouse excluído: id=%d", id);
+            return Response.noContent().build();
+        });
     }
 
     private Mouse toEntity(MouseDTO dto) {
@@ -110,6 +139,7 @@ public class MouseResource {
             case PADRAO -> new MousePadrao();
             case GAMER -> {
                 if (dto.dpiMaximo() == null || dto.taxaPollingHz() == null) {
+                    LOG.warnf("Validação falhou para mouse gamer: dpiMaximo ou taxaPollingHz ausente");
                     throw new ValidationException("dpiMaximo", "DPI máximo e taxa de polling são obrigatórios para mouse gamer");
                 }
                 MouseGamer gamer = new MouseGamer();
@@ -119,6 +149,7 @@ public class MouseResource {
             }
             case ERGONOMICO -> {
                 if (dto.vertical() == null) {
+                    LOG.warnf("Validação falhou para mouse ergonômico: campo vertical ausente");
                     throw new ValidationException("vertical", "Informe se o mouse ergonômico é vertical");
                 }
                 MouseErgonomico ergonomico = new MouseErgonomico();
@@ -134,18 +165,21 @@ public class MouseResource {
 
         Marca marca = marcaService.findById(dto.marcaId());
         if (marca == null) {
+            LOG.warnf("Marca não encontrada na validação de mouse: marcaId=%d", dto.marcaId());
             throw new ValidationException("marcaId", "Marca não encontrada");
         }
         mouse.setMarca(marca);
 
         Fornecedor fornecedor = fornecedorService.findById(dto.fornecedorId());
         if (fornecedor == null) {
+            LOG.warnf("Fornecedor não encontrado na validação de mouse: fornecedorId=%d", dto.fornecedorId());
             throw new ValidationException("fornecedorId", "Fornecedor não encontrado");
         }
         mouse.setFornecedor(fornecedor);
 
         Sensor sensor = sensorService.findById(dto.sensorId());
         if (sensor == null) {
+            LOG.warnf("Sensor não encontrado na validação de mouse: sensorId=%d", dto.sensorId());
             throw new ValidationException("sensorId", "Sensor não encontrado");
         }
         mouse.setSensor(sensor);
@@ -160,5 +194,15 @@ public class MouseResource {
         return mouse;
     }
 
+    private Response executar(String operacao, Supplier<Response> acao) {
+        try {
+            return acao.get();
+        } catch (ValidationException | EntityNotFoundException e) {
+            throw e;
+        } catch (Exception e) {
+            LOG.errorf(e, "Erro inesperado ao %s", operacao);
+            throw e;
+        }
+    }
 
 }

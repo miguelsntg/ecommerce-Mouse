@@ -1,7 +1,13 @@
 package br.unitins.tp1.resource;
 
+import java.util.function.Supplier;
+
+import org.jboss.logging.Logger;
+
 import br.unitins.tp1.dto.FornecedorDTO;
 import br.unitins.tp1.dto.FornecedorResponseDTO;
+import br.unitins.tp1.exception.EntityNotFoundException;
+import br.unitins.tp1.exception.ValidationException;
 import br.unitins.tp1.model.Fornecedor;
 import br.unitins.tp1.service.FornecedorService;
 import jakarta.inject.Inject;
@@ -22,56 +28,77 @@ import jakarta.ws.rs.core.Response;
 @Consumes(MediaType.APPLICATION_JSON)
 public class FornecedorResource {
 
+    private static final Logger LOG = Logger.getLogger(FornecedorResource.class);
+
     @Inject
     FornecedorService service;
 
     @GET
     public Response listar() {
-        return Response.ok(service.findAll().stream()
+        LOG.debug("Listando todos os fornecedores");
+        return executar("listar fornecedores", () -> Response.ok(service.findAll().stream()
                 .map(FornecedorResponseDTO::fromEntity)
-                .toList()).build();
+                .toList()).build());
     }
 
     @GET
     @Path("/{id}")
     public Response buscarPorId(@PathParam("id") Long id) {
-        Fornecedor fornecedor = service.findById(id);
-        if (fornecedor == null) {
-            return Response.status(Response.Status.NOT_FOUND).build();
-        }
-        return Response.ok(FornecedorResponseDTO.fromEntity(fornecedor)).build();
+        LOG.debugf("Buscando fornecedor por id=%d", id);
+        return executar("buscar fornecedor por id", () -> {
+            Fornecedor fornecedor = service.findById(id);
+            if (fornecedor == null) {
+                LOG.warnf("Fornecedor não encontrado: id=%d", id);
+                return Response.status(Response.Status.NOT_FOUND).build();
+            }
+            return Response.ok(FornecedorResponseDTO.fromEntity(fornecedor)).build();
+        });
     }
 
     @GET
     @Path("/nome/{nome}")
     public Response buscarPorNome(@PathParam("nome") String nome) {
-        return Response.ok(service.findByNome(nome).stream()
+        LOG.debugf("Buscando fornecedores por nome=%s", nome);
+        return executar("buscar fornecedores por nome", () -> Response.ok(service.findByNome(nome).stream()
                 .map(FornecedorResponseDTO::fromEntity)
-                .toList()).build();
+                .toList()).build());
     }
 
     @POST
     public Response inserir(@Valid FornecedorDTO dto) {
-        Fornecedor fornecedor = toEntity(dto);
-        return Response.status(Response.Status.CREATED)
-                .entity(FornecedorResponseDTO.fromEntity(service.create(fornecedor))).build();
+        LOG.debug("Inserindo novo fornecedor");
+        return executar("inserir fornecedor", () -> {
+            Fornecedor fornecedor = service.create(toEntity(dto));
+            LOG.infof("Fornecedor criado: id=%d", fornecedor.getId());
+            return Response.status(Response.Status.CREATED)
+                    .entity(FornecedorResponseDTO.fromEntity(fornecedor)).build();
+        });
     }
 
     @PUT
     @Path("/{id}")
     public Response atualizar(@PathParam("id") Long id, @Valid FornecedorDTO dto) {
-        if (service.findById(id) == null) {
-            return Response.status(Response.Status.NOT_FOUND).build();
-        }
-        service.update(id, toEntity(dto));
-        return Response.noContent().build();
+        LOG.debugf("Atualizando fornecedor: id=%d", id);
+        return executar("atualizar fornecedor", () -> {
+            if (service.findById(id) == null) {
+                LOG.warnf("Fornecedor não encontrado para atualização: id=%d", id);
+                return Response.status(Response.Status.NOT_FOUND).build();
+            }
+            service.update(id, toEntity(dto));
+            LOG.infof("Fornecedor atualizado: id=%d", id);
+            return Response.noContent().build();
+        });
     }
 
     @DELETE
     @Path("/{id}")
     public Response excluir(@PathParam("id") Long id) {
-        service.delete(id);
-        return Response.noContent().build();
+        LOG.debugf("Excluindo fornecedor: id=%d", id);
+        return executar("excluir fornecedor", () -> {
+            service.delete(id);
+            LOG.infof("Fornecedor excluído: id=%d", id);
+            return Response.noContent().build();
+        });
     }
 
     private Fornecedor toEntity(FornecedorDTO dto) {
@@ -81,5 +108,16 @@ public class FornecedorResource {
         fornecedor.setTelefone(dto.telefone());
         fornecedor.setEmail(dto.email());
         return fornecedor;
+    }
+
+    private Response executar(String operacao, Supplier<Response> acao) {
+        try {
+            return acao.get();
+        } catch (ValidationException | EntityNotFoundException e) {
+            throw e;
+        } catch (Exception e) {
+            LOG.errorf(e, "Erro inesperado ao %s", operacao);
+            throw e;
+        }
     }
 }

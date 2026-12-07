@@ -1,7 +1,13 @@
 package br.unitins.tp1.resource;
 
+import java.util.function.Supplier;
+
+import org.jboss.logging.Logger;
+
 import br.unitins.tp1.dto.SensorDTO;
 import br.unitins.tp1.dto.SensorResponseDTO;
+import br.unitins.tp1.exception.EntityNotFoundException;
+import br.unitins.tp1.exception.ValidationException;
 import br.unitins.tp1.model.Sensor;
 import br.unitins.tp1.service.SensorService;
 import jakarta.inject.Inject;
@@ -22,56 +28,77 @@ import jakarta.ws.rs.core.Response;
 @Consumes(MediaType.APPLICATION_JSON)
 public class SensorResource {
 
+    private static final Logger LOG = Logger.getLogger(SensorResource.class);
+
     @Inject
     SensorService service;
 
     @GET
     public Response listar() {
-        return Response.ok(service.findAll().stream()
+        LOG.debug("Listando todos os sensores");
+        return executar("listar sensores", () -> Response.ok(service.findAll().stream()
                 .map(SensorResponseDTO::fromEntity)
-                .toList()).build();
+                .toList()).build());
     }
 
     @GET
     @Path("/{id}")
     public Response buscarPorId(@PathParam("id") Long id) {
-        Sensor sensor = service.findById(id);
-        if (sensor == null) {
-            return Response.status(Response.Status.NOT_FOUND).build();
-        }
-        return Response.ok(SensorResponseDTO.fromEntity(sensor)).build();
+        LOG.debugf("Buscando sensor por id=%d", id);
+        return executar("buscar sensor por id", () -> {
+            Sensor sensor = service.findById(id);
+            if (sensor == null) {
+                LOG.warnf("Sensor não encontrado: id=%d", id);
+                return Response.status(Response.Status.NOT_FOUND).build();
+            }
+            return Response.ok(SensorResponseDTO.fromEntity(sensor)).build();
+        });
     }
 
     @GET
     @Path("/nome/{nome}")
     public Response buscarPorNome(@PathParam("nome") String nome) {
-        return Response.ok(service.findByNome(nome).stream()
+        LOG.debugf("Buscando sensores por nome=%s", nome);
+        return executar("buscar sensores por nome", () -> Response.ok(service.findByNome(nome).stream()
                 .map(SensorResponseDTO::fromEntity)
-                .toList()).build();
+                .toList()).build());
     }
 
     @POST
     public Response inserir(@Valid SensorDTO dto) {
-        Sensor sensor = toEntity(dto);
-        return Response.status(Response.Status.CREATED)
-                .entity(SensorResponseDTO.fromEntity(service.create(sensor))).build();
+        LOG.debug("Inserindo novo sensor");
+        return executar("inserir sensor", () -> {
+            Sensor sensor = service.create(toEntity(dto));
+            LOG.infof("Sensor criado: id=%d", sensor.getId());
+            return Response.status(Response.Status.CREATED)
+                    .entity(SensorResponseDTO.fromEntity(sensor)).build();
+        });
     }
 
     @PUT
     @Path("/{id}")
     public Response atualizar(@PathParam("id") Long id, @Valid SensorDTO dto) {
-        if (service.findById(id) == null) {
-            return Response.status(Response.Status.NOT_FOUND).build();
-        }
-        service.update(id, toEntity(dto));
-        return Response.noContent().build();
+        LOG.debugf("Atualizando sensor: id=%d", id);
+        return executar("atualizar sensor", () -> {
+            if (service.findById(id) == null) {
+                LOG.warnf("Sensor não encontrado para atualização: id=%d", id);
+                return Response.status(Response.Status.NOT_FOUND).build();
+            }
+            service.update(id, toEntity(dto));
+            LOG.infof("Sensor atualizado: id=%d", id);
+            return Response.noContent().build();
+        });
     }
 
     @DELETE
     @Path("/{id}")
     public Response excluir(@PathParam("id") Long id) {
-        service.delete(id);
-        return Response.noContent().build();
+        LOG.debugf("Excluindo sensor: id=%d", id);
+        return executar("excluir sensor", () -> {
+            service.delete(id);
+            LOG.infof("Sensor excluído: id=%d", id);
+            return Response.noContent().build();
+        });
     }
 
     private Sensor toEntity(SensorDTO dto) {
@@ -79,5 +106,16 @@ public class SensorResource {
         sensor.setNome(dto.nome());
         sensor.setFabricante(dto.fabricante());
         return sensor;
+    }
+
+    private Response executar(String operacao, Supplier<Response> acao) {
+        try {
+            return acao.get();
+        } catch (ValidationException | EntityNotFoundException e) {
+            throw e;
+        } catch (Exception e) {
+            LOG.errorf(e, "Erro inesperado ao %s", operacao);
+            throw e;
+        }
     }
 }
