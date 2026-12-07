@@ -22,4 +22,8 @@ public interface UsuarioService {
     void atualizarDados(Long usuarioId, UsuarioUpdateDTO dto);
 
     void alterarSenha(Long usuarioId, AlterarSenhaDTO dto);
+
+    void solicitarRecuperacaoSenha(String email);
+
+    Long redefinirSenha(String token, String novaSenha);
 }

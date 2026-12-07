@@ -1,5 +1,9 @@
 package br.unitins.tp1.service;
 
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.util.Base64;
+
 import br.unitins.tp1.dto.AlterarSenhaDTO;
 import br.unitins.tp1.dto.EnderecoClienteDTO;
 import br.unitins.tp1.dto.UsuarioCompletoDTO;
@@ -10,8 +14,10 @@ import br.unitins.tp1.exception.ValidationException;
 import br.unitins.tp1.model.Cliente;
 import br.unitins.tp1.model.EnderecoCliente;
 import br.unitins.tp1.model.Perfil;
+import br.unitins.tp1.model.TokenRecuperacaoSenha;
 import br.unitins.tp1.model.Usuario;
 import br.unitins.tp1.repository.ClienteRepository;
+import br.unitins.tp1.repository.TokenRecuperacaoSenhaRepository;
 import br.unitins.tp1.repository.UsuarioRepository;
 import io.quarkus.elytron.security.common.BcryptUtil;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -21,11 +27,19 @@ import jakarta.transaction.Transactional;
 @ApplicationScoped
 public class UsuarioServiceImpl implements UsuarioService {
 
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+
     @Inject
     UsuarioRepository repository;
 
     @Inject
     ClienteRepository clienteRepository;
+
+    @Inject
+    TokenRecuperacaoSenhaRepository tokenRepository;
+
+    @Inject
+    EnvioEmailService envioEmailService;
 
     @Override
     public Usuario findByEmail(String email) {
@@ -111,6 +125,45 @@ public class UsuarioServiceImpl implements UsuarioService {
             throw new ValidationException("senhaAtual", "Senha atual incorreta");
         }
         usuario.setSenhaHash(BcryptUtil.bcryptHash(dto.novaSenha()));
+    }
+
+    @Override
+    @Transactional
+    public void solicitarRecuperacaoSenha(String email) {
+        Usuario usuario = repository.findByEmail(email);
+        if (usuario == null) {
+            return;
+        }
+
+        String token = gerarTokenAleatorio();
+        TokenRecuperacaoSenha registro = new TokenRecuperacaoSenha();
+        registro.setToken(token);
+        registro.setUsuario(usuario);
+        registro.setExpiracao(LocalDateTime.now().plusMinutes(30));
+        registro.setUsado(false);
+        tokenRepository.persist(registro);
+
+        envioEmailService.enviarRecuperacaoSenha(usuario.getEmail(), token);
+    }
+
+    @Override
+    @Transactional
+    public Long redefinirSenha(String token, String novaSenha) {
+        TokenRecuperacaoSenha registro = tokenRepository.findByToken(token);
+        if (registro == null || registro.isUsado() || registro.getExpiracao().isBefore(LocalDateTime.now())) {
+            throw new ValidationException("token", "Token de recuperação inválido ou expirado");
+        }
+
+        Usuario usuario = registro.getUsuario();
+        usuario.setSenhaHash(BcryptUtil.bcryptHash(novaSenha));
+        registro.setUsado(true);
+        return usuario.getId();
+    }
+
+    private String gerarTokenAleatorio() {
+        byte[] bytes = new byte[32];
+        SECURE_RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     private Usuario criarUsuarioCliente(String email, String senha) {

@@ -4,7 +4,9 @@ import java.util.function.Supplier;
 
 import org.jboss.logging.Logger;
 
+import br.unitins.tp1.dto.EsqueciSenhaDTO;
 import br.unitins.tp1.dto.LoginDTO;
+import br.unitins.tp1.dto.RedefinirSenhaDTO;
 import br.unitins.tp1.dto.TokenResponseDTO;
 import br.unitins.tp1.exception.EntityNotFoundException;
 import br.unitins.tp1.exception.ValidationException;
@@ -52,10 +54,38 @@ public class AuthResource {
         });
     }
 
+    @POST
+    @Path("/esqueci-senha")
+    @PermitAll
+    public Response esqueciSenha(@Valid EsqueciSenhaDTO dto) {
+        LOG.debug("Solicitação de recuperação de senha recebida");
+        return executar("solicitar recuperação de senha", () -> {
+            usuarioService.solicitarRecuperacaoSenha(dto.email());
+            LOG.info("Solicitação de recuperação de senha processada");
+            return Response.accepted().build();
+        });
+    }
+
+    @POST
+    @Path("/redefinir-senha")
+    @PermitAll
+    public Response redefinirSenha(@Valid RedefinirSenhaDTO dto) {
+        LOG.debug("Tentativa de redefinição de senha");
+        return executar("redefinir senha", () -> {
+            Long usuarioId = usuarioService.redefinirSenha(dto.token(), dto.novaSenha());
+            LOG.infof("Senha redefinida com sucesso: usuarioId=%d", usuarioId);
+            return Response.noContent().build();
+        });
+    }
+
     private Response executar(String operacao, Supplier<Response> acao) {
         try {
             return acao.get();
-        } catch (ValidationException | EntityNotFoundException e) {
+        } catch (ValidationException e) {
+            LOG.warnf("Falha de validação ao %s: campo=%s", operacao, e.getFieldName());
+            throw e;
+        } catch (EntityNotFoundException e) {
+            LOG.warnf("Recurso não encontrado ao %s", operacao);
             throw e;
         } catch (Exception e) {
             LOG.errorf(e, "Erro inesperado ao %s", operacao);
