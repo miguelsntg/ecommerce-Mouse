@@ -18,3 +18,9 @@ insert into mouse (marca_id, modelo, preco, estoque, fornecedor_id, sensor_id, t
 
 -- Mouse é abstrato: os mouses padrão ficam na tabela da subclasse MousePadrao
 insert into MousePadrao (id) select id from Mouse where tipo_mouse = 'PADRAO';
+
+-- Usuários de teste (senha em texto: 123456)
+insert into usuario (email, senha_hash, perfil) values('admin@mouse.com', '$2a$10$PRQAf47D2iNa0N18V6yceuHdMBQO2SAE.XtQdQRZPERUjozs4r.7q', 'ADMIN');
+insert into usuario (email, senha_hash, perfil) values('cliente@mouse.com', '$2a$10$PRQAf47D2iNa0N18V6yceuHdMBQO2SAE.XtQdQRZPERUjozs4r.7q', 'CLIENTE');
+
+insert into cliente (nome, cpf, telefone, data_nascimento, usuario_id) values('Cliente Teste', '52998224725', '63999998888', '1998-05-15', 2);

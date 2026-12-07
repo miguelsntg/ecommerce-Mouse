@@ -2,6 +2,7 @@ package br.unitins.tp1.resource;
 
 import org.junit.jupiter.api.Test;
 
+import br.unitins.tp1.dto.LoginDTO;
 import br.unitins.tp1.dto.MarcaDTO;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
@@ -13,6 +14,18 @@ import static org.hamcrest.CoreMatchers.notNullValue;
 
 @QuarkusTest
 public class MarcaResourceTest {
+
+    private String obterTokenAdmin() {
+        return given()
+            .contentType(ContentType.JSON)
+            .body(new LoginDTO("admin@mouse.com", "123456"))
+            .when()
+                .post("/auth/login")
+            .then()
+                .statusCode(200)
+                .extract()
+                .path("token");
+    }
 
     @Test
     public void testListar() {
@@ -61,6 +74,7 @@ public class MarcaResourceTest {
         MarcaDTO dto = new MarcaDTO("Razer", "Estados Unidos");
 
         given()
+            .header("Authorization", "Bearer " + obterTokenAdmin())
             .contentType(ContentType.JSON)
             .body(dto)
             .when()
@@ -77,6 +91,7 @@ public class MarcaResourceTest {
         MarcaDTO dtoInvalido = new MarcaDTO("", "Pais Muito Longo Que Ultrapassa Trinta Caracteres Permitidos Pelo DTO");
 
         given()
+            .header("Authorization", "Bearer " + obterTokenAdmin())
             .contentType(ContentType.JSON)
             .body(dtoInvalido)
             .when()
@@ -87,9 +102,11 @@ public class MarcaResourceTest {
 
     @Test
     public void testAtualizar() {
+        String token = obterTokenAdmin();
         MarcaDTO dtoInicial = new MarcaDTO("Marca Temporaria", "Brasil");
 
         Integer id = given()
+            .header("Authorization", "Bearer " + token)
             .contentType(ContentType.JSON)
             .body(dtoInicial)
             .when()
@@ -102,6 +119,7 @@ public class MarcaResourceTest {
         MarcaDTO dtoAtualizado = new MarcaDTO("Marca Modificada", "Alemanha");
 
         given()
+            .header("Authorization", "Bearer " + token)
             .contentType(ContentType.JSON)
             .body(dtoAtualizado)
             .when()
@@ -123,6 +141,7 @@ public class MarcaResourceTest {
         MarcaDTO dto = new MarcaDTO("Inexistente", "Brasil");
 
         given()
+            .header("Authorization", "Bearer " + obterTokenAdmin())
             .contentType(ContentType.JSON)
             .body(dto)
             .when()
@@ -133,9 +152,11 @@ public class MarcaResourceTest {
 
     @Test
     public void testExcluir() {
+        String token = obterTokenAdmin();
         MarcaDTO dto = new MarcaDTO("Marca Para Excluir", "Japão");
 
         Integer id = given()
+            .header("Authorization", "Bearer " + token)
             .contentType(ContentType.JSON)
             .body(dto)
             .when()
@@ -146,6 +167,7 @@ public class MarcaResourceTest {
                 .path("id");
 
         given()
+            .header("Authorization", "Bearer " + token)
             .when()
                 .delete("/marcas/" + id)
             .then()

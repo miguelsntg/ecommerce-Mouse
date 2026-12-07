@@ -21,6 +21,7 @@ import br.unitins.tp1.service.FornecedorService;
 import br.unitins.tp1.service.MarcaService;
 import br.unitins.tp1.service.MouseService;
 import br.unitins.tp1.service.SensorService;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
@@ -89,6 +90,7 @@ public class MouseResource {
     }
 
     @POST
+    @RolesAllowed("ADMIN")
     public Response inserir(@Valid MouseDTO dto) {
         LOG.debugf("Inserindo mouse: marcaId=%d, fornecedorId=%d, sensorId=%d",
                 dto.marcaId(), dto.fornecedorId(), dto.sensorId());
@@ -101,6 +103,7 @@ public class MouseResource {
 
     @PUT
     @Path("/{id}")
+    @RolesAllowed("ADMIN")
     public Response atualizar(@PathParam("id") Long id, @Valid MouseDTO dto) {
         LOG.debugf("Atualizando mouse: id=%d", id);
         return executar("atualizar mouse", () -> {
@@ -124,6 +127,7 @@ public class MouseResource {
 
     @DELETE
     @Path("/{id}")
+    @RolesAllowed("ADMIN")
     public Response excluir(@PathParam("id") Long id) {
         LOG.debugf("Excluindo mouse: id=%d", id);
         return executar("excluir mouse", () -> {

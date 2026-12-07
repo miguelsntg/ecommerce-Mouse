@@ -2,6 +2,7 @@ package br.unitins.tp1.resource;
 
 import org.junit.jupiter.api.Test;
 
+import br.unitins.tp1.dto.LoginDTO;
 import br.unitins.tp1.dto.SensorDTO;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
@@ -13,6 +14,18 @@ import static org.hamcrest.CoreMatchers.notNullValue;
 
 @QuarkusTest
 public class SensorResourceTest {
+
+    private String obterTokenAdmin() {
+        return given()
+            .contentType(ContentType.JSON)
+            .body(new LoginDTO("admin@mouse.com", "123456"))
+            .when()
+                .post("/auth/login")
+            .then()
+                .statusCode(200)
+                .extract()
+                .path("token");
+    }
 
     @Test
     public void testListar() {
@@ -61,6 +74,7 @@ public class SensorResourceTest {
         SensorDTO dto = new SensorDTO("Focus Pro 30K", "Razer");
 
         given()
+            .header("Authorization", "Bearer " + obterTokenAdmin())
             .contentType(ContentType.JSON)
             .body(dto)
             .when()
@@ -77,6 +91,7 @@ public class SensorResourceTest {
         SensorDTO dtoInvalido = new SensorDTO("", "");
 
         given()
+            .header("Authorization", "Bearer " + obterTokenAdmin())
             .contentType(ContentType.JSON)
             .body(dtoInvalido)
             .when()
@@ -87,9 +102,11 @@ public class SensorResourceTest {
 
     @Test
     public void testAtualizar() {
+        String token = obterTokenAdmin();
         SensorDTO dtoInicial = new SensorDTO("Sensor Temporario", "PixArt");
 
         Integer id = given()
+            .header("Authorization", "Bearer " + token)
             .contentType(ContentType.JSON)
             .body(dtoInicial)
             .when()
@@ -102,6 +119,7 @@ public class SensorResourceTest {
         SensorDTO dtoAtualizado = new SensorDTO("Sensor Atualizado", "Logitech");
 
         given()
+            .header("Authorization", "Bearer " + token)
             .contentType(ContentType.JSON)
             .body(dtoAtualizado)
             .when()
@@ -123,6 +141,7 @@ public class SensorResourceTest {
         SensorDTO dto = new SensorDTO("Inexistente", "Fabricante");
 
         given()
+            .header("Authorization", "Bearer " + obterTokenAdmin())
             .contentType(ContentType.JSON)
             .body(dto)
             .when()
@@ -133,9 +152,11 @@ public class SensorResourceTest {
 
     @Test
     public void testExcluir() {
+        String token = obterTokenAdmin();
         SensorDTO dto = new SensorDTO("Sensor Para Excluir", "Teste");
 
         Integer id = given()
+            .header("Authorization", "Bearer " + token)
             .contentType(ContentType.JSON)
             .body(dto)
             .when()
@@ -146,6 +167,7 @@ public class SensorResourceTest {
                 .path("id");
 
         given()
+            .header("Authorization", "Bearer " + token)
             .when()
                 .delete("/sensores/" + id)
             .then()

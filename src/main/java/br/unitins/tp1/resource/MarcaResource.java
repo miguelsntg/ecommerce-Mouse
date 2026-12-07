@@ -10,6 +10,7 @@ import br.unitins.tp1.exception.EntityNotFoundException;
 import br.unitins.tp1.exception.ValidationException;
 import br.unitins.tp1.model.Marca;
 import br.unitins.tp1.service.MarcaService;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
@@ -65,6 +66,7 @@ public class MarcaResource {
     }
 
     @POST
+    @RolesAllowed("ADMIN")
     public Response inserir(@Valid MarcaDTO dto) {
         LOG.debug("Inserindo nova marca");
         return executar("inserir marca", () -> {
@@ -77,6 +79,7 @@ public class MarcaResource {
 
     @PUT
     @Path("/{id}")
+    @RolesAllowed("ADMIN")
     public Response atualizar(@PathParam("id") Long id, @Valid MarcaDTO dto) {
         LOG.debugf("Atualizando marca: id=%d", id);
         return executar("atualizar marca", () -> {
@@ -92,6 +95,7 @@ public class MarcaResource {
 
     @DELETE
     @Path("/{id}")
+    @RolesAllowed("ADMIN")
     public Response excluir(@PathParam("id") Long id) {
         LOG.debugf("Excluindo marca: id=%d", id);
         return executar("excluir marca", () -> {

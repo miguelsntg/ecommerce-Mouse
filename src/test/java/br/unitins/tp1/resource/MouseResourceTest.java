@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 
 import org.junit.jupiter.api.Test;
 
+import br.unitins.tp1.dto.LoginDTO;
 import br.unitins.tp1.dto.MouseDTO;
 import br.unitins.tp1.model.Switch;
 import br.unitins.tp1.model.TipoMouse;
@@ -17,6 +18,18 @@ import static org.hamcrest.CoreMatchers.notNullValue;
 
 @QuarkusTest
 public class MouseResourceTest {
+
+    private String obterTokenAdmin() {
+        return given()
+            .contentType(ContentType.JSON)
+            .body(new LoginDTO("admin@mouse.com", "123456"))
+            .when()
+                .post("/auth/login")
+            .then()
+                .statusCode(200)
+                .extract()
+                .path("token");
+    }
 
     @Test
     public void testListar() {
@@ -89,6 +102,7 @@ public class MouseResourceTest {
         );
 
         given()
+            .header("Authorization", "Bearer " + obterTokenAdmin())
             .contentType(ContentType.JSON)
             .body(dto)
             .when()
@@ -119,6 +133,7 @@ public class MouseResourceTest {
         );
 
         given()
+            .header("Authorization", "Bearer " + obterTokenAdmin())
             .contentType(ContentType.JSON)
             .body(dtoInvalido)
             .when()
@@ -129,6 +144,7 @@ public class MouseResourceTest {
 
     @Test
     public void testAtualizar() {
+        String token = obterTokenAdmin();
         MouseDTO dtoInicial = new MouseDTO(
             1L,
             "Mouse Temp",
@@ -145,6 +161,7 @@ public class MouseResourceTest {
         );
 
         Integer id = given()
+            .header("Authorization", "Bearer " + token)
             .contentType(ContentType.JSON)
             .body(dtoInicial)
             .when()
@@ -170,6 +187,7 @@ public class MouseResourceTest {
         );
 
         given()
+            .header("Authorization", "Bearer " + token)
             .contentType(ContentType.JSON)
             .body(dtoAtualizado)
             .when()
@@ -205,6 +223,7 @@ public class MouseResourceTest {
         );
 
         given()
+            .header("Authorization", "Bearer " + obterTokenAdmin())
             .contentType(ContentType.JSON)
             .body(dto)
             .when()
@@ -215,6 +234,7 @@ public class MouseResourceTest {
 
     @Test
     public void testExcluir() {
+        String token = obterTokenAdmin();
         MouseDTO dto = new MouseDTO(
             1L,
             "Mouse Excluir",
@@ -231,6 +251,7 @@ public class MouseResourceTest {
         );
 
         Integer id = given()
+            .header("Authorization", "Bearer " + token)
             .contentType(ContentType.JSON)
             .body(dto)
             .when()
@@ -241,6 +262,7 @@ public class MouseResourceTest {
                 .path("id");
 
         given()
+            .header("Authorization", "Bearer " + token)
             .when()
                 .delete("/mouses/" + id)
             .then()

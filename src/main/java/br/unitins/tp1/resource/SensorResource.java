@@ -10,6 +10,7 @@ import br.unitins.tp1.exception.EntityNotFoundException;
 import br.unitins.tp1.exception.ValidationException;
 import br.unitins.tp1.model.Sensor;
 import br.unitins.tp1.service.SensorService;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
@@ -65,6 +66,7 @@ public class SensorResource {
     }
 
     @POST
+    @RolesAllowed("ADMIN")
     public Response inserir(@Valid SensorDTO dto) {
         LOG.debug("Inserindo novo sensor");
         return executar("inserir sensor", () -> {
@@ -77,6 +79,7 @@ public class SensorResource {
 
     @PUT
     @Path("/{id}")
+    @RolesAllowed("ADMIN")
     public Response atualizar(@PathParam("id") Long id, @Valid SensorDTO dto) {
         LOG.debugf("Atualizando sensor: id=%d", id);
         return executar("atualizar sensor", () -> {
@@ -92,6 +95,7 @@ public class SensorResource {
 
     @DELETE
     @Path("/{id}")
+    @RolesAllowed("ADMIN")
     public Response excluir(@PathParam("id") Long id) {
         LOG.debugf("Excluindo sensor: id=%d", id);
         return executar("excluir sensor", () -> {

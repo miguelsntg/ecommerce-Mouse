@@ -10,6 +10,7 @@ import br.unitins.tp1.exception.EntityNotFoundException;
 import br.unitins.tp1.exception.ValidationException;
 import br.unitins.tp1.model.Fornecedor;
 import br.unitins.tp1.service.FornecedorService;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
@@ -65,6 +66,7 @@ public class FornecedorResource {
     }
 
     @POST
+    @RolesAllowed("ADMIN")
     public Response inserir(@Valid FornecedorDTO dto) {
         LOG.debug("Inserindo novo fornecedor");
         return executar("inserir fornecedor", () -> {
@@ -77,6 +79,7 @@ public class FornecedorResource {
 
     @PUT
     @Path("/{id}")
+    @RolesAllowed("ADMIN")
     public Response atualizar(@PathParam("id") Long id, @Valid FornecedorDTO dto) {
         LOG.debugf("Atualizando fornecedor: id=%d", id);
         return executar("atualizar fornecedor", () -> {
@@ -92,6 +95,7 @@ public class FornecedorResource {
 
     @DELETE
     @Path("/{id}")
+    @RolesAllowed("ADMIN")
     public Response excluir(@PathParam("id") Long id) {
         LOG.debugf("Excluindo fornecedor: id=%d", id);
         return executar("excluir fornecedor", () -> {

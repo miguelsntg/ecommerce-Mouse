@@ -3,6 +3,7 @@ package br.unitins.tp1.resource;
 import org.junit.jupiter.api.Test;
 
 import br.unitins.tp1.dto.FornecedorDTO;
+import br.unitins.tp1.dto.LoginDTO;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
 
@@ -13,6 +14,18 @@ import static org.hamcrest.CoreMatchers.notNullValue;
 
 @QuarkusTest
 public class FornecedorResourceTest {
+
+    private String obterTokenAdmin() {
+        return given()
+            .contentType(ContentType.JSON)
+            .body(new LoginDTO("admin@mouse.com", "123456"))
+            .when()
+                .post("/auth/login")
+            .then()
+                .statusCode(200)
+                .extract()
+                .path("token");
+    }
 
     @Test
     public void testListar() {
@@ -67,6 +80,7 @@ public class FornecedorResourceTest {
         );
 
         given()
+            .header("Authorization", "Bearer " + obterTokenAdmin())
             .contentType(ContentType.JSON)
             .body(dto)
             .when()
@@ -91,6 +105,7 @@ public class FornecedorResourceTest {
         );
 
         given()
+            .header("Authorization", "Bearer " + obterTokenAdmin())
             .contentType(ContentType.JSON)
             .body(dtoInvalido)
             .when()
@@ -101,6 +116,7 @@ public class FornecedorResourceTest {
 
     @Test
     public void testAtualizar() {
+        String token = obterTokenAdmin();
         // Cria um fornecedor para ser atualizado
         FornecedorDTO dtoInicial = new FornecedorDTO(
             "Fornecedor Para Atualizar",
@@ -110,6 +126,7 @@ public class FornecedorResourceTest {
         );
 
         Integer id = given()
+            .header("Authorization", "Bearer " + token)
             .contentType(ContentType.JSON)
             .body(dtoInicial)
             .when()
@@ -127,6 +144,7 @@ public class FornecedorResourceTest {
         );
 
         given()
+            .header("Authorization", "Bearer " + token)
             .contentType(ContentType.JSON)
             .body(dtoAtualizado)
             .when()
@@ -155,6 +173,7 @@ public class FornecedorResourceTest {
         );
 
         given()
+            .header("Authorization", "Bearer " + obterTokenAdmin())
             .contentType(ContentType.JSON)
             .body(dto)
             .when()
@@ -165,6 +184,7 @@ public class FornecedorResourceTest {
 
     @Test
     public void testExcluir() {
+        String token = obterTokenAdmin();
         // Cria um fornecedor especificamente para exclusão
         FornecedorDTO dto = new FornecedorDTO(
             "Fornecedor Para Excluir",
@@ -174,6 +194,7 @@ public class FornecedorResourceTest {
         );
 
         Integer id = given()
+            .header("Authorization", "Bearer " + token)
             .contentType(ContentType.JSON)
             .body(dto)
             .when()
@@ -185,6 +206,7 @@ public class FornecedorResourceTest {
 
         // Executa a exclusão
         given()
+            .header("Authorization", "Bearer " + token)
             .when()
                 .delete("/fornecedores/" + id)
             .then()
