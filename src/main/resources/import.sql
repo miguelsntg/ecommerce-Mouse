@@ -25,3 +25,10 @@ insert into usuario (email, senha_hash, perfil) values('cliente@mouse.com', '$2a
 
 insert into cliente (nome, cpf, telefone, data_nascimento, usuario_id) values('Cliente Teste', '52998224725', '63999998888', '1998-05-15', 2);
 insert into enderecocliente (cep, logradouro, numero, complemento, bairro, cidade, estado, cliente_id) values('77001000', 'Quadra 104 Sul', '10', 'Casa 1', 'Plano Diretor Sul', 'Palmas', 'TO', 1);
+
+-- Vitrine: um mouse GAMER (com base de carregamento) e um ERGONOMICO vertical sem estoque
+insert into basecarregamento (modelo, potenciawatts, tipoconexao) values('Powerplay 2', 5, 'USB-C');
+insert into mouse (marca_id, modelo, preco, estoque, fornecedor_id, sensor_id, tipo_switch, tipo_mouse, base_carregamento_id) values(1, 'G Pro X Superlight 2', 899.90, 12, 1, 3, 'OPTICAL', 'GAMER', 1);
+insert into mousegamer (id, dpimaximo, taxapollinghz) select id, 32000, 2000 from mouse where modelo = 'G Pro X Superlight 2';
+insert into mouse (marca_id, modelo, preco, estoque, fornecedor_id, sensor_id, tipo_switch, tipo_mouse) values(3, 'M806 Vertical', 179.90, 0, 2, 2, 'OPTICAL', 'ERGONOMICO');
+insert into mouseergonomico (id, vertical) select id, true from mouse where modelo = 'M806 Vertical';
