@@ -2,6 +2,8 @@ package br.unitins.tp1.model;
 
 import java.math.BigDecimal;
 
+import org.hibernate.annotations.ColumnDefault;
+
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.DiscriminatorColumn;
@@ -48,6 +50,12 @@ public abstract class Mouse extends DefaultEntity {
     @OneToOne(cascade = CascadeType.ALL, orphanRemoval = true)
     @JoinColumn(name = "base_carregamento_id")
     private BaseCarregamento baseCarregamento;
+
+    // Exclusão lógica: o mouse excluído sai da loja, mas continua no banco
+    // para preservar o histórico de compras (ItemCompra aponta para ele)
+    @ColumnDefault("true")
+    @Column(nullable = false)
+    private Boolean ativo = Boolean.TRUE;
 
     // Método abstrato: cada tipo de mouse concreto informa qual é o seu tipo
     public abstract TipoMouse getTipo();
@@ -114,5 +122,13 @@ public abstract class Mouse extends DefaultEntity {
 
     public void setBaseCarregamento(BaseCarregamento baseCarregamento) {
         this.baseCarregamento = baseCarregamento;
+    }
+
+    public Boolean getAtivo() {
+        return ativo;
+    }
+
+    public void setAtivo(Boolean ativo) {
+        this.ativo = ativo;
     }
 }

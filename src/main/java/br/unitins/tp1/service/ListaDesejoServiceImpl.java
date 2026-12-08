@@ -73,7 +73,7 @@ public class ListaDesejoServiceImpl implements ListaDesejoService {
     }
 
     private Mouse buscarMouse(Long mouseId) {
-        Mouse mouse = mouseRepository.findById(mouseId);
+        Mouse mouse = mouseRepository.findAtivoById(mouseId);
         if (mouse == null) {
             throw new EntityNotFoundException("Produto não encontrado");
         }

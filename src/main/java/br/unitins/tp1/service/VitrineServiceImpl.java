@@ -53,7 +53,7 @@ public class VitrineServiceImpl implements VitrineService {
 
     @Override
     public MouseDetalheDTO buscarProdutoPorId(Long id) {
-        Mouse mouse = repository.findById(id);
+        Mouse mouse = repository.findAtivoById(id);
         return mouse == null ? null : MouseDetalheDTO.fromEntity(mouse);
     }
 

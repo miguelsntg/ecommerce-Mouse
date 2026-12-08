@@ -189,5 +189,24 @@ public class SensorResourceTest {
             .then()
                 .statusCode(404);
     }
+
+    @Test
+    public void testExcluirEmUso() {
+        // Sensor 1 (PAW3395) é usado pelo mouse PS-100 no import.sql
+        given()
+            .header("Authorization", "Bearer " + obterTokenAdmin())
+            .when()
+                .delete("/sensores/1")
+            .then()
+                .statusCode(409)
+                .body("codigo", equalTo("409"))
+                .body("mensagem", equalTo("O sensor possui mouses vinculados e não pode ser excluído"));
+
+        given()
+            .when()
+                .get("/sensores/1")
+            .then()
+                .statusCode(200);
+    }
 }
 

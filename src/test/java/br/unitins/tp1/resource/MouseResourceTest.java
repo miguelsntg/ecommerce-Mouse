@@ -1,11 +1,16 @@
 package br.unitins.tp1.resource;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import br.unitins.tp1.dto.CompraDTO;
+import br.unitins.tp1.dto.EnderecoClienteDTO;
+import br.unitins.tp1.dto.ItemCompraDTO;
 import br.unitins.tp1.dto.LoginDTO;
 import br.unitins.tp1.dto.MouseDTO;
+import br.unitins.tp1.dto.UsuarioSimplesDTO;
 import br.unitins.tp1.model.Switch;
 import br.unitins.tp1.model.TipoMouse;
 import io.quarkus.test.junit.QuarkusTest;
@@ -14,6 +19,7 @@ import io.restassured.http.ContentType;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.CoreMatchers.equalTo;
 import static org.hamcrest.CoreMatchers.hasItem;
+import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.CoreMatchers.notNullValue;
 
 @QuarkusTest
@@ -281,6 +287,161 @@ public class MouseResourceTest {
             .header("Authorization", "Bearer " + obterTokenAdmin())
             .when()
                 .delete("/mouses/999999")
+            .then()
+                .statusCode(404);
+    }
+
+    // ---------- Exclusão lógica ----------
+
+    private Integer criarMousePadrao(String token, String modelo) {
+        MouseDTO dto = new MouseDTO(1L, modelo, new BigDecimal("150.00"), 5, 1L, 1L,
+            Switch.OPTICAL, null, TipoMouse.PADRAO, null, null, null);
+        return given()
+            .header("Authorization", "Bearer " + token)
+            .contentType(ContentType.JSON)
+            .body(dto)
+            .when()
+                .post("/mouses")
+            .then()
+                .statusCode(201)
+                .extract()
+                .path("id");
+    }
+
+    private String cadastrarCliente(String email) {
+        given()
+            .contentType(ContentType.JSON)
+            .body(new UsuarioSimplesDTO("Cliente Exclusao", email, "123456"))
+            .when()
+                .post("/usuarios")
+            .then()
+                .statusCode(201);
+        return given()
+            .contentType(ContentType.JSON)
+            .body(new LoginDTO(email, "123456"))
+            .when()
+                .post("/auth/login")
+            .then()
+                .statusCode(200)
+                .extract()
+                .path("token");
+    }
+
+    private Integer cadastrarEndereco(String tokenCliente) {
+        return given()
+            .header("Authorization", "Bearer " + tokenCliente)
+            .contentType(ContentType.JSON)
+            .body(new EnderecoClienteDTO("77010000", "Rua Exclusao", "1", null, "Centro", "Palmas", "TO"))
+            .when()
+                .post("/clientes/me/enderecos")
+            .then()
+                .statusCode(201)
+                .extract()
+                .path("id");
+    }
+
+    private CompraDTO compraDe(Integer enderecoId, Integer mouseId) {
+        return new CompraDTO(enderecoId.longValue(),
+            List.of(new ItemCompraDTO(mouseId.longValue(), 1)));
+    }
+
+    @Test
+    public void testExcluirMouseCompradoPreservaHistorico() {
+        String tokenAdmin = obterTokenAdmin();
+        String tokenCliente = cadastrarCliente("exclusao.compra@teste.com");
+        Integer enderecoId = cadastrarEndereco(tokenCliente);
+        Integer mouseId = criarMousePadrao(tokenAdmin, "Excluido Vendido");
+
+        Integer compraId = given()
+            .header("Authorization", "Bearer " + tokenCliente)
+            .contentType(ContentType.JSON)
+            .body(compraDe(enderecoId, mouseId))
+            .when()
+                .post("/compras")
+            .then()
+                .statusCode(201)
+                .extract()
+                .path("id");
+
+        // Antes da exclusão lógica, isto dava 500 (chave estrangeira de ItemCompra)
+        given()
+            .header("Authorization", "Bearer " + tokenAdmin)
+            .when()
+                .delete("/mouses/" + mouseId)
+            .then()
+                .statusCode(204);
+
+        // O histórico do cliente continua mostrando o item
+        given()
+            .header("Authorization", "Bearer " + tokenCliente)
+            .when()
+                .get("/compras/" + compraId)
+            .then()
+                .statusCode(200)
+                .body("itens[0].mouseId", equalTo(mouseId))
+                .body("itens[0].modelo", equalTo("Excluido Vendido"));
+
+        // O mouse sai do CRUD e da vitrine
+        given().when().get("/mouses/" + mouseId).then().statusCode(404);
+        given().when().get("/produtos/" + mouseId).then().statusCode(404);
+        given()
+            .queryParam("nome", "Excluido Vendido")
+            .when()
+                .get("/produtos")
+            .then()
+                .statusCode(200)
+                .body("totalItens", equalTo(0));
+
+        // Não pode ser comprado de novo nem excluído duas vezes
+        given()
+            .header("Authorization", "Bearer " + tokenCliente)
+            .contentType(ContentType.JSON)
+            .body(compraDe(enderecoId, mouseId))
+            .when()
+                .post("/compras")
+            .then()
+                .statusCode(404);
+        given()
+            .header("Authorization", "Bearer " + tokenAdmin)
+            .when()
+                .delete("/mouses/" + mouseId)
+            .then()
+                .statusCode(404);
+    }
+
+    @Test
+    public void testExcluirMouseRemoveDaListaDeDesejos() {
+        String tokenAdmin = obterTokenAdmin();
+        String tokenCliente = cadastrarCliente("exclusao.lista@teste.com");
+        Integer mouseId = criarMousePadrao(tokenAdmin, "Excluido Desejado");
+
+        given()
+            .header("Authorization", "Bearer " + tokenCliente)
+            .when()
+                .post("/lista-desejos/" + mouseId)
+            .then()
+                .statusCode(201);
+
+        // Antes da exclusão lógica, isto dava 500 (chave estrangeira de lista_desejo_mouse)
+        given()
+            .header("Authorization", "Bearer " + tokenAdmin)
+            .when()
+                .delete("/mouses/" + mouseId)
+            .then()
+                .statusCode(204);
+
+        given()
+            .header("Authorization", "Bearer " + tokenCliente)
+            .when()
+                .get("/lista-desejos")
+            .then()
+                .statusCode(200)
+                .body("id", not(hasItem(mouseId)));
+
+        given()
+            .header("Authorization", "Bearer " + tokenCliente)
+            .when()
+                .post("/lista-desejos/" + mouseId)
             .then()
                 .statusCode(404);
     }

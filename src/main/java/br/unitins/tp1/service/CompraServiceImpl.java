@@ -75,7 +75,8 @@ public class CompraServiceImpl implements CompraService {
         for (ItemCompraDTO itemDto : itensOrdenados) {
             // Bloqueia a linha do mouse até o fim da transação para não vender o mesmo estoque duas vezes
             Mouse mouse = mouseRepository.findById(itemDto.mouseId(), LockModeType.PESSIMISTIC_WRITE);
-            if (mouse == null) {
+            // Mouse excluído (inativo) não pode mais ser vendido
+            if (mouse == null || !Boolean.TRUE.equals(mouse.getAtivo())) {
                 throw new EntityNotFoundException("Produto não encontrado");
             }
             if (mouse.getEstoque() < itemDto.quantidade()) {

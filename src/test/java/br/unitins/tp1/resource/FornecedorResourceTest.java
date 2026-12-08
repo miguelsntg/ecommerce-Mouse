@@ -229,5 +229,24 @@ public class FornecedorResourceTest {
             .then()
                 .statusCode(404);
     }
+
+    @Test
+    public void testExcluirEmUso() {
+        // Fornecedor 1 (Kabum) tem mouses no import.sql
+        given()
+            .header("Authorization", "Bearer " + obterTokenAdmin())
+            .when()
+                .delete("/fornecedores/1")
+            .then()
+                .statusCode(409)
+                .body("codigo", equalTo("409"))
+                .body("mensagem", equalTo("O fornecedor possui mouses vinculados e não pode ser excluído"));
+
+        given()
+            .when()
+                .get("/fornecedores/1")
+            .then()
+                .statusCode(200);
+    }
 }
 

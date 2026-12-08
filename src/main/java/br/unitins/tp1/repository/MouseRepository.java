@@ -15,18 +15,44 @@ import jakarta.enterprise.context.ApplicationScoped;
 @ApplicationScoped
 public class MouseRepository implements PanacheRepository<Mouse> {
 
+    // Mouses inativos (exclusão lógica) não aparecem em nenhuma consulta abaixo
+    public Mouse findAtivoById(Long id) {
+        if (id == null) {
+            return null;
+        }
+        return find("id = ?1 and ativo = true", id).firstResult();
+    }
+
+    public List<Mouse> findAtivos() {
+        return find("ativo = true").list();
+    }
+
     public List<Mouse> findByMarca(String marca) {
-        return find("upper(marca.nome) LIKE upper(?1)", "%" + marca + "%").list();
+        return find("upper(marca.nome) LIKE upper(?1) and ativo = true", "%" + marca + "%").list();
     }
 
     public List<Mouse> findByModelo(String modelo) {
-        return find("upper(modelo) LIKE upper(?1)", "%" + modelo + "%").list();
+        return find("upper(modelo) LIKE upper(?1) and ativo = true", "%" + modelo + "%").list();
+    }
+
+    // Contagens para bloquear exclusão de cadastros em uso: incluem mouses inativos,
+    // que continuam no banco e ainda referenciam marca, fornecedor e sensor
+    public long countByMarcaId(Long marcaId) {
+        return count("marca.id = ?1", marcaId);
+    }
+
+    public long countByFornecedorId(Long fornecedorId) {
+        return count("fornecedor.id = ?1", fornecedorId);
+    }
+
+    public long countBySensorId(Long sensorId) {
+        return count("sensor.id = ?1", sensorId);
     }
 
     // Busca da vitrine: cada filtro só entra na consulta quando informado (null = ignorado)
     public PanacheQuery<Mouse> buscarVitrine(String nome, String marca, TipoMouse tipo,
             BigDecimal precoMin, BigDecimal precoMax) {
-        StringBuilder jpql = new StringBuilder("from Mouse m where 1 = 1");
+        StringBuilder jpql = new StringBuilder("from Mouse m where m.ativo = true");
         Map<String, Object> params = new HashMap<>();
 
         if (nome != null) {

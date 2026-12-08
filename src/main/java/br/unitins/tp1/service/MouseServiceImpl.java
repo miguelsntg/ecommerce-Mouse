@@ -7,6 +7,7 @@ import br.unitins.tp1.model.BaseCarregamento;
 import br.unitins.tp1.model.Mouse;
 import br.unitins.tp1.model.MouseErgonomico;
 import br.unitins.tp1.model.MouseGamer;
+import br.unitins.tp1.repository.ListaDesejoRepository;
 import br.unitins.tp1.repository.MouseRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -18,6 +19,9 @@ public class MouseServiceImpl implements MouseService {
     @Inject
     MouseRepository repository;
 
+    @Inject
+    ListaDesejoRepository listaDesejoRepository;
+
     @Override
     @Transactional
     public Mouse create(Mouse mouse) {
@@ -28,7 +32,7 @@ public class MouseServiceImpl implements MouseService {
     @Override
     @Transactional
     public void update(Long id, Mouse mouse) {
-        Mouse mouseBanco = repository.findById(id);
+        Mouse mouseBanco = repository.findAtivoById(id);
         if (mouseBanco == null) {
             throw new EntityNotFoundException("Mouse não encontrado");
         }
@@ -69,12 +73,21 @@ public class MouseServiceImpl implements MouseService {
     @Override
     @Transactional
     public void delete(Long id) {
-        repository.deleteById(id);
+        // Exclusão lógica: o registro continua no banco para o histórico de compras
+        Mouse mouse = repository.findAtivoById(id);
+        if (mouse == null) {
+            throw new EntityNotFoundException("Mouse não encontrado");
+        }
+        mouse.setAtivo(Boolean.FALSE);
+
+        // Produto que saiu da loja não fica nas listas de desejos dos clientes
+        listaDesejoRepository.findByMouseId(id)
+                .forEach(lista -> lista.getMouses().remove(mouse));
     }
 
     @Override
     public Mouse findById(Long id) {
-        return repository.findById(id);
+        return repository.findAtivoById(id);
     }
 
     @Override
@@ -89,7 +102,7 @@ public class MouseServiceImpl implements MouseService {
 
     @Override
     public List<Mouse> findAll() {
-        return repository.listAll();
+        return repository.findAtivos();
     }
 
 }

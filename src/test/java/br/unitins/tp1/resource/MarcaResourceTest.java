@@ -1,9 +1,14 @@
 package br.unitins.tp1.resource;
 
+import java.math.BigDecimal;
+
 import org.junit.jupiter.api.Test;
 
 import br.unitins.tp1.dto.LoginDTO;
 import br.unitins.tp1.dto.MarcaDTO;
+import br.unitins.tp1.dto.MouseDTO;
+import br.unitins.tp1.model.Switch;
+import br.unitins.tp1.model.TipoMouse;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
 
@@ -188,6 +193,67 @@ public class MarcaResourceTest {
                 .delete("/marcas/999999")
             .then()
                 .statusCode(404);
+    }
+
+    @Test
+    public void testExcluirEmUso() {
+        // Marca 1 (Logitech) tem mouses no import.sql
+        given()
+            .header("Authorization", "Bearer " + obterTokenAdmin())
+            .when()
+                .delete("/marcas/1")
+            .then()
+                .statusCode(409)
+                .body("codigo", equalTo("409"))
+                .body("mensagem", equalTo("A marca possui mouses vinculados e não pode ser excluída"));
+
+        given()
+            .when()
+                .get("/marcas/1")
+            .then()
+                .statusCode(200);
+    }
+
+    @Test
+    public void testExcluirComMouseInativo() {
+        String token = obterTokenAdmin();
+        Integer marcaId = given()
+            .header("Authorization", "Bearer " + token)
+            .contentType(ContentType.JSON)
+            .body(new MarcaDTO("Marca Inativa", "Brasil"))
+            .when()
+                .post("/marcas")
+            .then()
+                .statusCode(201)
+                .extract()
+                .path("id");
+
+        Integer mouseId = given()
+            .header("Authorization", "Bearer " + token)
+            .contentType(ContentType.JSON)
+            .body(new MouseDTO(marcaId.longValue(), "Mouse Marca Inativa", new BigDecimal("99.90"), 1, 1L, 1L,
+                Switch.OPTICAL, null, TipoMouse.PADRAO, null, null, null))
+            .when()
+                .post("/mouses")
+            .then()
+                .statusCode(201)
+                .extract()
+                .path("id");
+
+        given()
+            .header("Authorization", "Bearer " + token)
+            .when()
+                .delete("/mouses/" + mouseId)
+            .then()
+                .statusCode(204);
+
+        // O mouse excluído logicamente continua no banco apontando para a marca
+        given()
+            .header("Authorization", "Bearer " + token)
+            .when()
+                .delete("/marcas/" + marcaId)
+            .then()
+                .statusCode(409);
     }
 }
 

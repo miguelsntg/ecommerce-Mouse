@@ -6,6 +6,7 @@ import org.jboss.logging.Logger;
 
 import br.unitins.tp1.dto.SensorDTO;
 import br.unitins.tp1.dto.SensorResponseDTO;
+import br.unitins.tp1.exception.ConflitoException;
 import br.unitins.tp1.exception.EntityNotFoundException;
 import br.unitins.tp1.exception.ValidationException;
 import br.unitins.tp1.model.Sensor;
@@ -103,7 +104,12 @@ public class SensorResource {
                 LOG.warnf("Sensor não encontrado para exclusão: id=%d", id);
                 return Response.status(Response.Status.NOT_FOUND).build();
             }
-            service.delete(id);
+            try {
+                service.delete(id);
+            } catch (ConflitoException e) {
+                LOG.warnf("Exclusão recusada, sensor em uso: id=%d", id);
+                throw e;
+            }
             LOG.infof("Sensor excluído: id=%d", id);
             return Response.noContent().build();
         });
@@ -119,7 +125,7 @@ public class SensorResource {
     private Response executar(String operacao, Supplier<Response> acao) {
         try {
             return acao.get();
-        } catch (ValidationException | EntityNotFoundException e) {
+        } catch (ValidationException | EntityNotFoundException | ConflitoException e) {
             throw e;
         } catch (Exception e) {
             LOG.errorf(e, "Erro inesperado ao %s", operacao);
