@@ -219,5 +219,15 @@ public class FornecedorResourceTest {
             .then()
                 .statusCode(404);
     }
+
+    @Test
+    public void testExcluirInexistente() {
+        given()
+            .header("Authorization", "Bearer " + obterTokenAdmin())
+            .when()
+                .delete("/fornecedores/999999")
+            .then()
+                .statusCode(404);
+    }
 }
 

@@ -131,6 +131,10 @@ public class MouseResource {
     public Response excluir(@PathParam("id") Long id) {
         LOG.debugf("Excluindo mouse: id=%d", id);
         return executar("excluir mouse", () -> {
+            if (service.findById(id) == null) {
+                LOG.warnf("Mouse não encontrado para exclusão: id=%d", id);
+                return Response.status(Response.Status.NOT_FOUND).build();
+            }
             service.delete(id);
             LOG.infof("Mouse excluído: id=%d", id);
             return Response.noContent().build();

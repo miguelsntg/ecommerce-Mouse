@@ -179,5 +179,15 @@ public class SensorResourceTest {
             .then()
                 .statusCode(404);
     }
+
+    @Test
+    public void testExcluirInexistente() {
+        given()
+            .header("Authorization", "Bearer " + obterTokenAdmin())
+            .when()
+                .delete("/sensores/999999")
+            .then()
+                .statusCode(404);
+    }
 }
 

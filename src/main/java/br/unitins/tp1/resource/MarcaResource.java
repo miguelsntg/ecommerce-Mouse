@@ -99,6 +99,10 @@ public class MarcaResource {
     public Response excluir(@PathParam("id") Long id) {
         LOG.debugf("Excluindo marca: id=%d", id);
         return executar("excluir marca", () -> {
+            if (service.findById(id) == null) {
+                LOG.warnf("Marca não encontrada para exclusão: id=%d", id);
+                return Response.status(Response.Status.NOT_FOUND).build();
+            }
             service.delete(id);
             LOG.infof("Marca excluída: id=%d", id);
             return Response.noContent().build();

@@ -99,6 +99,10 @@ public class SensorResource {
     public Response excluir(@PathParam("id") Long id) {
         LOG.debugf("Excluindo sensor: id=%d", id);
         return executar("excluir sensor", () -> {
+            if (service.findById(id) == null) {
+                LOG.warnf("Sensor não encontrado para exclusão: id=%d", id);
+                return Response.status(Response.Status.NOT_FOUND).build();
+            }
             service.delete(id);
             LOG.infof("Sensor excluído: id=%d", id);
             return Response.noContent().build();

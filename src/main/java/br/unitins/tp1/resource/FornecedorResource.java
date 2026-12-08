@@ -99,6 +99,10 @@ public class FornecedorResource {
     public Response excluir(@PathParam("id") Long id) {
         LOG.debugf("Excluindo fornecedor: id=%d", id);
         return executar("excluir fornecedor", () -> {
+            if (service.findById(id) == null) {
+                LOG.warnf("Fornecedor não encontrado para exclusão: id=%d", id);
+                return Response.status(Response.Status.NOT_FOUND).build();
+            }
             service.delete(id);
             LOG.infof("Fornecedor excluído: id=%d", id);
             return Response.noContent().build();
