@@ -32,3 +32,7 @@ insert into mouse (marca_id, modelo, preco, estoque, fornecedor_id, sensor_id, t
 insert into mousegamer (id, dpimaximo, taxapollinghz) select id, 32000, 2000 from mouse where modelo = 'G Pro X Superlight 2';
 insert into mouse (marca_id, modelo, preco, estoque, fornecedor_id, sensor_id, tipo_switch, tipo_mouse) values(3, 'M806 Vertical', 179.90, 0, 2, 2, 'OPTICAL', 'ERGONOMICO');
 insert into mouseergonomico (id, vertical) select id, true from mouse where modelo = 'M806 Vertical';
+
+-- Lista de desejos do Cliente Teste com o mouse X6 (id 4)
+insert into listadesejo (cliente_id) values(1);
+insert into lista_desejo_mouse (lista_desejo_id, mouse_id) values(1, 4);
