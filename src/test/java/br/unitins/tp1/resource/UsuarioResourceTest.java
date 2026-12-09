@@ -279,4 +279,35 @@ public class UsuarioResourceTest {
 
         login("troca.senha@teste.com", "novaSenha654");
     }
+
+    @Test
+    public void testAlterarSenhaAdminSucesso() {
+        // admin@mouse.com e compartilhado com outras classes de teste:
+        // a senha original e restaurada no finally
+        String token = login("admin@mouse.com", "123456");
+
+        given()
+            .header("Authorization", "Bearer " + token)
+            .contentType(ContentType.JSON)
+            .body(new AlterarSenhaDTO("123456", "novaSenhaAdmin1"))
+            .when()
+                .patch("/usuarios/me/senha")
+            .then()
+                .statusCode(204);
+
+        try {
+            login("admin@mouse.com", "novaSenhaAdmin1");
+        } finally {
+            given()
+                .header("Authorization", "Bearer " + token)
+                .contentType(ContentType.JSON)
+                .body(new AlterarSenhaDTO("novaSenhaAdmin1", "123456"))
+                .when()
+                    .patch("/usuarios/me/senha")
+                .then()
+                    .statusCode(204);
+        }
+
+        login("admin@mouse.com", "123456");
+    }
 }

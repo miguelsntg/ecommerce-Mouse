@@ -95,7 +95,7 @@ public class UsuarioResource {
 
     @PATCH
     @Path("/me/senha")
-    @RolesAllowed("CLIENTE")
+    @RolesAllowed({"ADMIN", "CLIENTE"})
     public Response alterarSenha(@Valid AlterarSenhaDTO dto) {
         Long usuarioId = getUsuarioIdLogado();
         LOG.debugf("Alterando senha do usuário: usuarioId=%d", usuarioId);
