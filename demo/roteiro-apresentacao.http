@@ -1,6 +1,6 @@
 ###############################################################################
-# checklist antes de gravar:
-#   [ ] postgre ligado
+# checklist gravacao:
+#   [ ] postgre
 #   [ ] mailpit aberto (http://localhost:8025)
 #   [ ] quarkus reiniciado -> banco limpo
 #   [ ] camera no OBS
