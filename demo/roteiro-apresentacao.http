@@ -1,0 +1,598 @@
+###############################################################################
+# checklist antes de gravar:
+#   [ ] postgre ligado
+#   [ ] mailpit aberto (http://localhost:8025)
+#   [ ] quarkus reiniciado -> banco limpo
+#   [ ] camera no OBS
+#   [ ] envie as requisições NA ORDEM: tokens e ids vem das respostas anteriores
+#   
+###############################################################################
+
+@base = http://localhost:8080
+
+###############################################################################
+# 
+#  Web Service REST do e-commerce de mouses
+#  quarkus, hibernate com Panache e postgresql
+#  autenticação e feita com JWT pelo smallrye-jwt, e as senhas são
+#  guardadas com BCrypt. O código segue as camadas model, dto,
+#  repository, service e resource.
+#  todos os itens do checklist em ordem, usando este
+#  arquivo .http no VS Code. A resposta de cada requisição aparece ao
+#  lado e aqui embaixo fica o terminal do quarkus com os logs da
+#  camada resource.
+###############################################################################
+
+
+###############################################################################
+# 1. LOGIN DE ADMINISTRADOR E CLIENTE
+###############################################################################
+
+### 1.1 Login do administrador
+#  Primeiro item: login. Faço login como administrador. A resposta
+#   traz um token JWT, que eu vou usar nas próximas requisições."
+# ESPERE: 200 com o campo "token".
+# LOG: INFO "Login realizado" mostrando só o id do usuário.
+# @name loginAdmin
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@mouse.com", "senha": "123456" }
+
+### 1.2 Login do cliente
+#  "Agora o login de um cliente. Dentro do token vão o id do usuário,
+#   no campo sub, e o perfil, no campo groups. É pelo token que o sistema
+#   sabe quem está fazendo cada requisição."
+# ESPERE: 200 com o token.
+# @name loginCliente
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{ "email": "cliente@mouse.com", "senha": "123456" }
+
+###
+@tokenAdmin = {{loginAdmin.response.body.token}}
+@tokenCliente = {{loginCliente.response.body.token}}
+
+### 1.3 Login com senha errada
+#  Com a senha errada, a API responde 401. E no log aparece só
+#   'Falha de login', sem o e-mail e sem a senha, porque são dados
+#   sensíveis.
+# ESPERE: 401.
+# LOG: WARN "Falha de login". APONTE que não há e-mail nem senha.
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{ "email": "cliente@mouse.com", "senha": "errada" }
+
+
+###############################################################################
+# 2. CRUDs ADMINISTRATIVOS
+# "Os cinco CRUDs são Marca, Fornecedor, Sensor, Mouse e o Endereço
+#   do cliente, que mostro mais adiante. A leitura do catálogo é pública,
+#   e criar, alterar e excluir é só para o administrador."
+###############################################################################
+
+### 2.1 Listar marcas (público)
+#  Listar marcas não exige token.
+# ESPERE: ok 200 com a lista.
+GET {{base}}/marcas
+
+### 2.2 Criar marca sem token
+# "Se eu tentar criar uma marca sem token..."
+# ESPERE: nao autorizado401.
+POST {{base}}/marcas
+Content-Type: application/json
+
+{ "nome": "Razer", "paisOrigem": "Estados Unidos" }
+
+### 2.3 Criar marca com token de cliente
+#  "...com o token de um cliente, o acesso é negado, porque o cliente
+#   não tem o perfil de administrador."
+# ESPERE: sem permissao 403
+POST {{base}}/marcas
+Authorization: Bearer {{tokenCliente}}
+Content-Type: application/json
+
+{ "nome": "Razer", "paisOrigem": "Estados Unidos" }
+
+### 2.4 Criar marca com token de administrador
+# "E com o token do administrador, a marca é criada."
+# ESPERE: criado 201 com o id da marca
+# LOG: INFO de marca criada, com o id.
+# @name novaMarca
+POST {{base}}/marcas
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{ "nome": "Razer", "paisOrigem": "Estados Unidos" }
+
+### 2.5 Atualizar marca
+# "Atualizo a marca que acabei de criar."
+# ESPERE: 204.
+PUT {{base}}/marcas/{{novaMarca.response.body.id}}
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{ "nome": "Razer Inc", "paisOrigem": "Estados Unidos" }
+
+### 2.6 Excluir marca sem mouses
+# "E excluo. Como ela não tem mouses vinculados, a exclusão funciona."
+# ESPERE: 204.
+DELETE {{base}}/marcas/{{novaMarca.response.body.id}}
+Authorization: Bearer {{tokenAdmin}}
+
+### 2.7 Excluir marca em uso
+# "Já a marca 1, a Logitech, tem mouses cadastrados. Em vez de um erro
+#   do banco, a API responde 409 com uma mensagem clara em português."
+# ESPERE: conflito 409 com a mensagem.
+# LOG: WARN de exclusão bloqueada.
+DELETE {{base}}/marcas/1
+Authorization: Bearer {{tokenAdmin}}
+
+### 2.8 Fornecedores
+#  "Fornecedor e Sensor seguem o mesmo padrão, com as mesmas regras de
+#   acesso."
+GET {{base}}/fornecedores
+
+### 2.9 Sensores
+GET {{base}}/sensores
+
+### 2.10 Criar mouse gamer
+#  "O Mouse é uma classe abstrata, com três subclasses: padrão, gamer e
+#   ergonômico. Aqui crio um mouse gamer, que tem DPI e taxa de polling,
+#   além de preço e estoque."
+# ESPERE: criado 201.
+# @name novoMouse
+POST {{base}}/mouses
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "marcaId": 3,
+  "modelo": "Cobra Pro",
+  "preco": 459.90,
+  "estoque": 8,
+  "fornecedorId": 1,
+  "sensorId": 1,
+  "tipoSwitch": "OPTICAL",
+  "tipo": "GAMER",
+  "dpiMaximo": 26000,
+  "taxaPollingHz": 1000
+}
+
+### 2.11 Listagem administrativa de mouses
+# "Esta é a listagem administrativa, com o DTO do CRUD e todos os
+#   dados, inclusive fornecedor e estoque. Guarde esse formato para
+#   comparar com a vitrine."
+GET {{base}}/mouses
+
+
+###############################################################################
+# 3. BUSCA DE PRODUTOS E PRODUTO POR ID (vitrine, novos DTOs)
+###############################################################################
+
+### 3.1 Busca com filtros
+#  "Agora a vitrine do e-commerce, que é pública. A busca aceita
+#   filtros por nome, marca, tipo e faixa de preço, além de paginação.
+#   Ela usa um DTO novo, o MouseResumoDTO, só com o que uma listagem de
+#   loja precisa: marca, modelo, tipo, preço e se está disponível. Não
+#   reaproveita o DTO do CRUD nem a entidade."
+# ESPERE: 200, página com os mouses gamer.
+# LOG: DEBUG com os filtros recebidos.
+GET {{base}}/produtos?tipo=GAMER&precoMax=1000&page=0&size=10
+
+### 3.2 Busca por marca
+#  "Outro exemplo, filtrando pela marca."
+GET {{base}}/produtos?marca=logitech
+
+### 3.3 Produto por ID
+#  "O detalhe do produto usa outro DTO novo, o MouseDetalheDTO, com o
+#   sensor, o switch, os dados do tipo e a base de carregamento. Repare que
+#   é diferente do formato da listagem administrativa."
+# ESPERE: 200.
+GET {{base}}/produtos/5
+
+### 3.4 Produto inexistente
+#  "Um produto que não existe devolve 404."
+# ESPERE: 404.
+# LOG: WARN de produto não encontrado.
+GET {{base}}/produtos/99999
+
+
+###############################################################################
+# 4. CADASTRO DE USUÁRIO (simples e completo)
+###############################################################################
+
+### 4.1 Cadastro simples
+# "Cadastro de usuário do e-commerce. O cadastro simples pede só
+#   nome, e-mail e senha. A senha é gravada com hash BCrypt e todo usuário
+#   novo recebe o perfil de cliente."
+# ESPERE: 201.
+# LOG: INFO de usuário cadastrado, só com o id.
+POST {{base}}/usuarios
+Content-Type: application/json
+
+{ "nome": "Maria Silva", "email": "maria@teste.com", "senha": "123456" }
+
+### 4.2 E-mail duplicado
+# "Se eu repetir o mesmo e-mail, o cadastro é recusado."
+# ESPERE: erro de e-mail já cadastrado.
+# LOG: WARN, sem mostrar o e-mail.
+POST {{base}}/usuarios
+Content-Type: application/json
+
+{ "nome": "Maria Silva", "email": "maria@teste.com", "senha": "123456" }
+
+### 4.3 Cadastro completo
+# "O cadastro completo inclui CPF, que é validado pelos dígitos
+#   verificadores, telefone, data de nascimento e já um endereço."
+# ESPERE: 201.
+POST {{base}}/usuarios/completo
+Content-Type: application/json
+
+{
+  "nome": "João Souza",
+  "email": "joao@teste.com",
+  "senha": "123456",
+  "cpf": "11144477735",
+  "telefone": "63988887777",
+  "dataNascimento": "2000-03-10",
+  "endereco": {
+    "cep": "77015000",
+    "logradouro": "Quadra 204 Sul",
+    "numero": "25",
+    "complemento": "Apto 101",
+    "bairro": "Plano Diretor Sul",
+    "cidade": "Palmas",
+    "estado": "TO"
+  }
+}
+
+### 4.4 Login do João
+#  "Faço login com o João. Ele vai ser o segundo cliente, que uso para
+#   mostrar que um cliente não acessa os dados de outro."
+# ESPERE: 200.
+# @name loginJoao
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{ "email": "joao@teste.com", "senha": "123456" }
+
+###
+@tokenJoao = {{loginJoao.response.body.token}}
+
+
+###############################################################################
+# 5. EDIÇÃO DE DADOS DO USUÁRIO (JWT)
+###############################################################################
+
+### 5.1 Meus dados
+#  "Edição de dados do usuário. Repare que a URL é /usuarios/me, sem
+#   nenhum id. O sistema descobre quem é o usuário pelo token, então um
+#   cliente só consegue ver e alterar os próprios dados."
+# ESPERE: 200 com os dados, sem senha nem hash.
+GET {{base}}/usuarios/me
+Authorization: Bearer {{tokenCliente}}
+
+### 5.2 Editar meus dados
+#  "Altero o nome e o telefone."
+# ESPERE: 204.
+# LOG: INFO de dados atualizados, só com o id. APONTE que o telefone não aparece.
+PUT {{base}}/usuarios/me
+Authorization: Bearer {{tokenCliente}}
+Content-Type: application/json
+
+{ "nome": "Cliente Teste Editado", "telefone": "63911112222" }
+
+### 5.3 Conferir a alteração
+#  "Consultando de novo, a alteração está lá."
+GET {{base}}/usuarios/me
+Authorization: Bearer {{tokenCliente}}
+
+### 5.4 Sem token
+# "E sem token, o acesso é negado."
+# ESPERE: 401.
+GET {{base}}/usuarios/me
+
+
+###############################################################################
+# 6. BUSCA DE ENDEREÇOS POR CLIENTE (JWT) - quinto CRUD
+###############################################################################
+
+### 6.1 Meus endereços
+#  "Busca de endereços por cliente, que também é o quinto CRUD. De novo
+#   a URL usa 'me': a lista traz só os endereços do cliente do token."
+# ESPERE: 200.
+GET {{base}}/clientes/me/enderecos
+Authorization: Bearer {{tokenCliente}}
+
+### 6.2 Criar endereço
+#  "Cadastro um endereço novo..."
+# ESPERE: 201 com o id.
+# LOG: INFO com o id do endereço e do usuário. APONTE que o endereço em si não aparece.
+# @name novoEndereco
+POST {{base}}/clientes/me/enderecos
+Authorization: Bearer {{tokenCliente}}
+Content-Type: application/json
+
+{
+  "cep": "77020000",
+  "logradouro": "Quadra 106 Norte",
+  "numero": "7",
+  "bairro": "Plano Diretor Norte",
+  "cidade": "Palmas",
+  "estado": "TO"
+}
+
+### 6.3 Atualizar endereço
+#  "...altero o número..."
+# ESPERE: 204.
+PUT {{base}}/clientes/me/enderecos/{{novoEndereco.response.body.id}}
+Authorization: Bearer {{tokenCliente}}
+Content-Type: application/json
+
+{
+  "cep": "77020000",
+  "logradouro": "Quadra 106 Norte",
+  "numero": "9",
+  "bairro": "Plano Diretor Norte",
+  "cidade": "Palmas",
+  "estado": "TO"
+}
+
+### 6.4 Excluir endereço
+#  "e excluo."
+# ESPERE: 204.
+DELETE {{base}}/clientes/me/enderecos/{{novoEndereco.response.body.id}}
+Authorization: Bearer {{tokenCliente}}
+
+### 6.5 João tenta ler o endereço de outro cliente
+#  "Agora o ponto importante do JWT: o João, logado com o token dele,
+#   tenta ler o endereço 1, que pertence ao outro cliente. O acesso é
+#   negado."
+# ESPERE: 403.
+# LOG: WARN de acesso a endereço de outro cliente.
+GET {{base}}/clientes/me/enderecos/1
+Authorization: Bearer {{tokenJoao}}
+
+
+###############################################################################
+# 7. LISTA DE DESEJOS (JWT)
+###############################################################################
+
+### 7.1 Minha lista
+#  "Lista de desejos, também identificada pelo token. A lista devolve
+#   o mesmo DTO resumido da vitrine."
+# ESPERE: 200.
+GET {{base}}/lista-desejos
+Authorization: Bearer {{tokenCliente}}
+
+### 7.2 Adicionar produto
+#  "Adiciono o produto 5..."
+# ESPERE: 201.
+# LOG: INFO com o id do usuário e do mouse.
+POST {{base}}/lista-desejos/5
+Authorization: Bearer {{tokenCliente}}
+
+### 7.3 Adicionar de novo
+# tentar adicionar de novo, o sistema não deixa duplicar.
+# ESPERE: erro de produto já na lista.
+# LOG: WARN.
+POST {{base}}/lista-desejos/5
+Authorization: Bearer {{tokenCliente}}
+
+### 7.4 Remover produto
+# Remove o produto 4 da lista.
+# ESPERE: 204.
+DELETE {{base}}/lista-desejos/4
+Authorization: Bearer {{tokenCliente}}
+
+
+###############################################################################
+# 8. COMPRA DE PRODUTOS E HISTÓRICO (JWT)
+###############################################################################
+
+### 8.1 Comprar
+#  Compra de produtos. Repare que eu envio só o endereço e, para cada
+#   item, o produto e a quantidade. O preço não vem do cliente: o servidor
+#   busca o preço atual, calcula o total e baixa o estoque, tudo na mesma
+#   transação. O preço e o endereço ficam copiados na compra, para o
+#   histórico não mudar se o produto ou o endereço mudarem depois.
+# ESPERE: 201 com o total calculado.
+# LOG: INFO "Compra criada" com id da compra, id do usuário e quantidade de itens.
+# @name novaCompra
+POST {{base}}/compras
+Authorization: Bearer {{tokenCliente}}
+Content-Type: application/json
+
+{
+  "enderecoId": 1,
+  "itens": [
+    { "mouseId": 1, "quantidade": 2 },
+    { "mouseId": 5, "quantidade": 1 }
+  ]
+}
+
+### 8.2 Estoque insuficiente
+# "O mouse 6 está com estoque zero. A compra é recusada e nada é
+#   gravado, porque a transação inteira é desfeita."
+# ESPERE: erro de estoque insuficiente.
+# LOG: WARN de estoque insuficiente.
+POST {{base}}/compras
+Authorization: Bearer {{tokenCliente}}
+Content-Type: application/json
+
+{ "enderecoId": 1, "itens": [ { "mouseId": 6, "quantidade": 1 } ] }
+
+### 8.3 João tenta comprar com o endereço de outro cliente
+# "O João tenta comprar usando o endereço do outro cliente. A API
+#   responde que o endereço não foi encontrado, sem nem revelar que ele
+#   existe."
+# ESPERE: 404.
+# LOG: WARN.
+POST {{base}}/compras
+Authorization: Bearer {{tokenJoao}}
+Content-Type: application/json
+
+{ "enderecoId": 1, "itens": [ { "mouseId": 1, "quantidade": 1 } ] }
+
+### 8.4 Histórico de compras
+# "Histórico de compras: o cliente vê só as próprias compras, da mais
+#   recente para a mais antiga."
+# ESPERE: 200.
+GET {{base}}/compras
+Authorization: Bearer {{tokenCliente}}
+
+### 8.5 Detalhe da compra
+# "E o detalhe da compra, com os itens, o preço de cada um no momento
+#   da compra e o endereço de entrega."
+# ESPERE: 200.
+GET {{base}}/compras/{{novaCompra.response.body.id}}
+Authorization: Bearer {{tokenCliente}}
+
+### 8.6 João tenta ver a compra de outro cliente
+# "Se o João tentar abrir essa compra, não consegue."
+# ESPERE: 404.
+GET {{base}}/compras/{{novaCompra.response.body.id}}
+Authorization: Bearer {{tokenJoao}}
+
+### 8.7 Administrador exclui um mouse que já foi comprado
+#  "Um detalhe de projeto: o administrador exclui o mouse 1, que já foi
+#   comprado. A exclusão é lógica: o mouse fica inativo em vez de ser
+#   apagado, para não quebrar o histórico."
+# ESPERE: 204.
+DELETE {{base}}/mouses/1
+Authorization: Bearer {{tokenAdmin}}
+
+### 8.8 O mouse saiu da vitrine
+# "Ele sumiu da vitrine..."
+# ESPERE: 404.
+GET {{base}}/produtos/1
+
+### 8.9 Mas a compra continua íntegra
+#  "...mas a compra do cliente continua com o item e o valor certos."
+# ESPERE: 200, com o mouse 1 ainda nos itens.
+GET {{base}}/compras/{{novaCompra.response.body.id}}
+Authorization: Bearer {{tokenCliente}}
+
+
+###############################################################################
+# 9. ALTERAÇÃO DE SENHA (JWT)
+###############################################################################
+
+### 9.1 Senha atual errada
+# "Alteração de senha. O usuário precisa informar a senha atual. Se
+#   ela estiver errada, a troca é recusada."
+# ESPERE: erro de senha atual incorreta.
+# LOG: WARN, sem nenhuma senha.
+PATCH {{base}}/usuarios/me/senha
+Authorization: Bearer {{tokenJoao}}
+Content-Type: application/json
+
+{ "senhaAtual": "errada", "novaSenha": "nova123" }
+
+### 9.2 Alterar senha
+#  "Com a senha certa, a nova senha é gravada com BCrypt."
+# ESPERE: 204.
+# LOG: INFO "senha alterada" só com o id. APONTE que nenhuma senha aparece.
+PATCH {{base}}/usuarios/me/senha
+Authorization: Bearer {{tokenJoao}}
+Content-Type: application/json
+
+{ "senhaAtual": "123456", "novaSenha": "nova123" }
+
+### 9.3 Login com a nova senha
+# "E o login já funciona com a senha nova."
+# ESPERE: 200.
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{ "email": "joao@teste.com", "senha": "nova123" }
+
+
+###############################################################################
+# 10. RECUPERAÇÃO DE SENHA (esqueci minha senha)
+###############################################################################
+
+### 10.1 Solicitar recuperação
+#  "Recuperação de senha. A Maria esqueceu a senha e informa o e-mail.
+#   O sistema gera um token aleatório, que vale 30 minutos e só pode ser
+#   usado uma vez, e envia por e-mail."
+# ESPERE: 202.
+# LOG: INFO de solicitação recebida. APONTE que o token NÃO aparece no log.
+POST {{base}}/auth/esqueci-senha
+Content-Type: application/json
+
+{ "email": "maria@teste.com" }
+
+### 10.2 E-mail que não existe
+# "Com um e-mail que não existe, a resposta é exatamente a mesma. Assim
+#   ninguém consegue descobrir quais e-mails estão cadastrados."
+# ESPERE: 202.
+POST {{base}}/auth/esqueci-senha
+Content-Type: application/json
+
+{ "email": "naoexiste@teste.com" }
+
+###
+#  Mailpit (http://localhost:8025) e mostre o e-mail.
+#  Este é o servidor de e-mail de teste, o Mailpit. O e-mail com o token
+#   chegou aqui.
+#  Colar o token salvar e continuar.
+@tokenRecuperacao = 
+
+### 10.3 Redefinir senha
+#  Com o token, a Maria define uma senha nova.
+# ESPERE: 204.
+# LOG: INFO de senha redefinida, sem token e sem e-mail.
+POST {{base}}/auth/redefinir-senha
+Content-Type: application/json
+
+{ "token": "{{tokenRecuperacao}}", "novaSenha": "maria789" }
+
+### 10.4 Reutilizar o token
+# Se alguém tentar usar o mesmo token de novo, é recusado, porque ele
+#   é de uso único.
+# ESPERE: erro de token inválido.
+# LOG: WARN de token inválido.
+POST {{base}}/auth/redefinir-senha
+Content-Type: application/json
+
+{ "token": "{{tokenRecuperacao}}", "novaSenha": "outra123" }
+
+### 10.5 Login com a senha redefinida
+# Maria já entra com a senha nova.
+# ESPERE: 200.
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{ "email": "maria@teste.com", "senha": "maria789" }
+
+
+###############################################################################
+# 11. LOGS NA CAMADA RESOURCE
+#
+# AÇÃO: abra src/main/java/br/unitins/tp1/resource/CompraResource.java
+#  "Sobre os logs: todo Resource tem um logger. Uso DEBUG na entrada
+#   dos endpoints, INFO quando a operação dá certo, WARN nas falhas
+#   esperadas, como login inválido, estoque insuficiente ou acesso negado,
+#   e ERROR com a exceção quando algo inesperado acontece."
+#
+# AÇÃO: role o terminal do Quarkus para cima, mostrando os logs do vídeo.
+# "Aqui estão os logs gerados durante a apresentação. Eles registram
+#   só ids e o tipo da operação. Nunca aparecem senha, token, CPF, e-mail,
+#   telefone ou o corpo da requisição."
+#
+# AÇÃO: abra src/main/resources/application.properties
+# "O nível DEBUG fica ligado só no perfil de desenvolvimento."
+#
+#  "O projeto também tem testes automatizados com
+#   RestAssured para cada Resource, cobrindo os casos de sucesso, 401, 403
+#   e 404."
+###############################################################################
+
+
+###############################################################################
+#santosfutebolclubenalibertadores
+###############################################################################

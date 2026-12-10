@@ -1,16 +1,33 @@
-@startuml mouse
+@startuml ecommerce-mouse
+
+skinparam classAttributeIconSize 0
+hide empty members
+
+' ===================== Catálogo =====================
 
 abstract class Mouse {
     - id: Long
     - modelo: String
+    - preco: BigDecimal
+    - estoque: Integer
     - tipoSwitch: Switch
+    - ativo: Boolean
     + {abstract} getTipo(): TipoMouse
 }
 
-class Sensor {
-    - id: Long
-    - nome: String
-    - fabricante: String
+class MousePadrao {
+    + getTipo(): TipoMouse
+}
+
+class MouseGamer {
+    - dpiMaximo: Integer
+    - taxaPollingHz: Integer
+    + getTipo(): TipoMouse
+}
+
+class MouseErgonomico {
+    - vertical: Boolean
+    + getTipo(): TipoMouse
 }
 
 class Marca {
@@ -27,16 +44,10 @@ class Fornecedor {
     - email: String
 }
 
-class MousePadrao {
-}
-
-class MouseGamer {
-    - dpiMaximo: Integer
-    - taxaPollingHz: Integer
-}
-
-class MouseErgonomico {
-    - vertical: Boolean
+class Sensor {
+    - id: Long
+    - nome: String
+    - fabricante: String
 }
 
 class BaseCarregamento {
@@ -57,14 +68,111 @@ enum Switch {
     MAGNETICO
 }
 
-Mouse "*" o--> "1" Marca
-Mouse "*" o--> "1" Fornecedor
+' ===================== Usuários e segurança =====================
+
+class Usuario {
+    - id: Long
+    - email: String
+    - senhaHash: String
+    - perfil: Perfil
+}
+
+enum Perfil {
+    ADMIN
+    CLIENTE
+}
+
+class Cliente {
+    - id: Long
+    - nome: String
+    - cpf: String
+    - telefone: String
+    - dataNascimento: LocalDate
+}
+
+class EnderecoCliente {
+    - id: Long
+    - cep: String
+    - logradouro: String
+    - numero: String
+    - complemento: String
+    - bairro: String
+    - cidade: String
+    - estado: String
+}
+
+class TokenRecuperacaoSenha {
+    - id: Long
+    - token: String
+    - expiracao: LocalDateTime
+    - usado: boolean
+}
+
+' ===================== Lista de desejos e compras =====================
+
+class ListaDesejo {
+    - id: Long
+}
+
+class Compra {
+    - id: Long
+    - data: LocalDateTime
+    - total: BigDecimal
+    - status: StatusCompra
+}
+
+class EnderecoEntrega <<embeddable>> {
+    - cep: String
+    - logradouro: String
+    - numero: String
+    - complemento: String
+    - bairro: String
+    - cidade: String
+    - estado: String
+    + {static} copiarDe(endereco: EnderecoCliente): EnderecoEntrega
+}
+
+class ItemCompra {
+    - id: Long
+    - quantidade: Integer
+    - precoUnitario: BigDecimal
+    + getSubtotal(): BigDecimal
+}
+
+enum StatusCompra {
+    PENDENTE
+    PAGA
+    ENVIADA
+    ENTREGUE
+    CANCELADA
+}
+
+' ===================== Relacionamentos =====================
+
 MousePadrao -up-|> Mouse
 MouseGamer -up-|> Mouse
 MouseErgonomico -up-|> Mouse
+
+Mouse "*" --> "1" Marca
+Mouse "*" --> "1" Fornecedor
+Mouse "*" --> "1" Sensor
+Mouse "1" *-- "0..1" BaseCarregamento
 Mouse "*" --> "1" Switch
-Mouse *--> BaseCarregamento
-Mouse "*" o--> "1" Sensor
 Mouse ..> TipoMouse
+
+Usuario "*" --> "1" Perfil
+Cliente "1" --> "1" Usuario
+TokenRecuperacaoSenha "*" --> "1" Usuario
+
+Cliente "1" *-- "*" EnderecoCliente
+ListaDesejo "0..1" --> "1" Cliente
+ListaDesejo "*" o-- "*" Mouse
+
+Compra "*" --> "1" Cliente
+Compra "1" *-- "1" EnderecoEntrega
+Compra "1" *-- "1..*" ItemCompra
+Compra "*" --> "1" StatusCompra
+ItemCompra "*" --> "1" Mouse
+EnderecoEntrega ..> EnderecoCliente : copia no momento\nda compra
 
 @enduml
